@@ -88,7 +88,7 @@ export function Composer({
     return crop.toDataURL();
   }
   return (
-    <dialog className="composer" ref={dialog} onCancel={close}>
+    <dialog aria-label={kind} className="composer" ref={dialog} onCancel={close}>
       <h2>{kind}</h2>
       {sig && kind !== "Freehand" && (
         <div className="flex gap-2 mb-4">

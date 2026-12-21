@@ -47,9 +47,12 @@ try {
     await page.getByLabel(/Saturation/).fill("1.5");
     await page.getByLabel(/Sharpness/).fill("0.5");
     await click("Preview changes");
-    await page.locator(".compare").waitFor();
+    await page.getByRole("button", { name: "Apply changes" }).waitFor();
+    await page.getByLabel("Compare original and result").waitFor();
     await range.fill("999");
-    await page.locator(".compare").waitFor({ state: "detached" });
+    await page
+      .getByLabel("Compare original and result")
+      .waitFor({ state: "detached" });
     assert.ok(await page.locator(".notice").isVisible());
   }
   console.log("Workbench image and filter UI passed");

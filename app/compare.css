@@ -1,0 +1,77 @@
+.proof {
+  background: var(--desk);
+  border-radius: 12px;
+  padding: 20px;
+  margin: 12px auto;
+  text-align: center;
+}
+.proofRow {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+.proofStack {
+  width: max-content;
+  position: relative;
+  margin: auto;
+  user-select: none;
+}
+.proofStack .paper {
+  box-shadow: none;
+}
+.proofRule {
+  position: absolute;
+  width: 2px;
+  background: var(--blue);
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 1px #fff;
+}
+.proofRule:after {
+  content: "↔";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #255fe8;
+  color: white;
+  font-size: 20px;
+  border-radius: 50%;
+  width: 34px;
+  line-height: 34px;
+}
+.bench .proofStack input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: none;
+}
+.proofStack:has(input:focus-visible) {
+  outline: 3px solid var(--blue);
+}
+.cropBounds {
+  position: absolute;
+  outline: 2px dashed #2563eb;
+  background: #2563eb12;
+}
+.cropBounds button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 3px solid #2563eb;
+  border-radius: 50%;
+  background: white;
+  padding: 8px;
+  touch-action: none;
+}
+.cropBounds button:after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}

@@ -230,6 +230,7 @@ export function Library({
   const full = visible.map((v) => v.text).join("\n\n");
   return (
     <dialog
+      aria-label="Document navigator"
       className="bench reader"
       ref={ref}
       onCancel={(e) => {

@@ -273,6 +273,7 @@ export function Capture({
   }
   return (
     <dialog
+      aria-label="Scan pages"
       className="capture"
       ref={dialog}
       onCancel={(e) => {

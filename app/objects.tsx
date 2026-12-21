@@ -492,6 +492,14 @@ export function useObjects({
               }}
               src={m.src}
               onPointerDown={(e) => start(e, "move", m)}
+              onContextMenu={(e) => {
+                if (!thumb) {
+                  e.preventDefault();
+                  select(pick(m));
+                  T("Select");
+                  show();
+                }
+              }}
               onDoubleClick={() => edit(m)}
             />
           ))}
@@ -962,6 +970,11 @@ export function useObjects({
     />
   );
   return {
+    heading: selected.length
+      ? selected.length === 1
+        ? first.kind + " properties"
+        : "Selection"
+      : "Page properties",
     panel,
     dialog,
     controls,

@@ -1,3 +1,4 @@
+import { Live, Compare, Crop } from "./compare";
 import { useState, useEffect, useRef } from "react";
 import {
   X,
@@ -565,10 +566,12 @@ export function Workbench({
     </div>
   );
   const adjustable = organize && mode !== "Pages";
+  const [live, setLive] = useState(false);
   const raster = scan || filter || (compress && level !== "Lossless");
   return (
     <dialog
       className="bench"
+      aria-label={tool}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
@@ -590,7 +593,12 @@ export function Workbench({
           <X />
         </button>
       </div>
-      <fieldset disabled={!!busy}>
+      <fieldset
+        disabled={!!busy}
+        onChange={() => {
+          if (filter) setLive(true);
+        }}
+      >
         {merge && (
           <>
             <input
@@ -713,6 +721,7 @@ export function Workbench({
                       type="number"
                       min="0"
                       max="98"
+                      step="0.1"
                       value={crop[i]}
                       onChange={(e) =>
                         H(crop.map((x, j) => (i === j ? +e.target.value : x)))
@@ -721,6 +730,15 @@ export function Workbench({
                   </label>
                 ))}
               </div>
+            )}
+            {mode === "Crop" && chosen.length > 0 && (
+              <Crop
+                page={chosen[0]}
+                file={file}
+                sheet={sheet}
+                crop={crop}
+                change={H}
+              />
             )}
             {mode === "Resize" && (
               <div className="row">
@@ -1125,20 +1143,51 @@ export function Workbench({
               )}
             {result?.preview ? (
               <div className="comparisons">
-                {result.preview.pages.map((p, i) => (
-                  <div className="compare" key={p.id}>
-                    <div>
-                      Original
-                      {view(
-                        (organize ? chosen : groupsList[0])?.[i] ?? pages[0],
-                        file,
-                        250,
-                      )}
+                {result.preview.pages.map((p, i) =>
+                  (filter || compress || scan) && groupsList[0]?.[i] ? (
+                    <Compare
+                      key={p.id}
+                      page={groupsList[0][i]}
+                      file={file}
+                      result={p}
+                      doc={result.preview!.doc}
+                      sheet={sheet}
+                    />
+                  ) : (
+                    <div className="compare" key={p.id}>
+                      <div>
+                        Original
+                        {view(
+                          (organize ? chosen : groupsList[0])?.[i] ?? pages[0],
+                          file,
+                          250,
+                        )}
+                      </div>
+                      <div>Result{view(p, result.preview, 250)}</div>
                     </div>
-                    <div>Result{view(p, result.preview, 250)}</div>
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
+            ) : filter &&
+              live &&
+              groupsList[0]?.[0] &&
+              !busy &&
+              dpi >= 36 &&
+              dpi <= 400 ? (
+              <Live
+                key={groupsList[0][0].id}
+                page={groupsList[0][0]}
+                file={file}
+                sheet={sheet}
+                settings={JSON.stringify({
+                  mode,
+                  dpi,
+                  brightness,
+                  contrast,
+                  saturation,
+                  sharpness,
+                })}
+              />
             ) : (
               !organize && (
                 <div className="row">{groupsList[0]?.map((p) => view(p))}</div>
