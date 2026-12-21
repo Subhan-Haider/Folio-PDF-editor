@@ -79,7 +79,7 @@ Designed for local use. A remote deployment sends processed pages and supplied p
 
 ## Camera, recognition and navigation
 
-Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Auto-detection favors light paper against a darker background. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
+Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
 
 Use **Scan** for server-side correction of an existing PDF page. Perform perspective changes before OCR. Re-run recognition after Scan. Filters include background whitening, shadow reduction, denoising, enhancement, saturation and sharpness. Choose Preview changes to compare the processed pages before applying.
 
@@ -101,6 +101,8 @@ Run `npm.cmd test` with the editor running on port 3111. In addition, run these 
 .venv/Scripts/python.exe backend_test.py
 .venv/Scripts/python.exe formats_test.py
 .venv/Scripts/python.exe filters_test.py
+.venv/Scripts/python.exe edges_test.py
+node edges.test.mjs
 ```
 
 Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.

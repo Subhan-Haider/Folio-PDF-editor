@@ -2,8 +2,14 @@
 import { useRef, useEffect, useState } from "react";
 import { Camera, ImagePlus, Trash2, X, RotateCw } from "lucide-react";
 import "./capture.css";
+import { detect } from "./edges";
 type Point = { x: number; y: number };
-type Shot = { image: HTMLCanvasElement; points: Point[]; mode: string };
+type Shot = {
+  image: HTMLCanvasElement;
+  points: Point[];
+  mode: string;
+  missed?: boolean;
+};
 const full = () => [
   { x: 0, y: 0 },
   { x: 1, y: 0 },
@@ -23,36 +29,9 @@ function valid(p: Point[]) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0.003;
   });
 }
-// Detect a light sheet against a darker border using diagonal extrema.
 function edges(c: HTMLCanvasElement) {
-  const s = canvas(180, 180),
-    ctx = s.getContext("2d")!;
-  ctx.drawImage(c, 0, 0, 180, 180);
-  const d = ctx.getImageData(0, 0, 180, 180).data;
-  const lum = (i: number) => (d[i * 4] + 2 * d[i * 4 + 1] + d[i * 4 + 2]) / 4;
-  let sum = 0;
-  for (let i = 0; i < 180; i++)
-    sum += lum(i) + lum(32220 + i) + lum(i * 180) + lum(i * 180 + 179);
-  const threshold = Math.max(135, sum / 720 + 35),
-    scores = [-Infinity, -Infinity, -Infinity, -Infinity],
-    points = full();
-  for (let i = 0; i < 32400; i++) {
-    if (lum(i) < threshold) continue;
-    const x = (i % 180) / 179,
-      y = Math.floor(i / 180) / 179;
-    [-x - y, x - y, x + y, y - x].forEach((v, j) => {
-      if (v > scores[j]) {
-        scores[j] = v;
-        points[j] = { x, y };
-      }
-    });
-  }
-  return valid(points) &&
-    scores.every(Number.isFinite) &&
-    points[2].x - points[0].x > 0.18 &&
-    points[2].y - points[0].y > 0.18
-    ? points
-    : full();
+  const points = detect(c);
+  return points && valid(points) ? points : undefined;
 }
 // Inverse projective map from output unit square to the four source corners.
 function correct({ image, points, mode }: Shot, limit: number) {
@@ -222,7 +201,8 @@ export function Capture({
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    return { image: c, mode, points: edges(c) };
+    const detected = edges(c);
+    return { image: c, mode, points: detected ?? full(), missed: !detected };
   }
   function add(batch: Shot[]) {
     stop();
@@ -244,7 +224,7 @@ export function Capture({
     const points = shot.points.map((p, j) =>
       i === j ? { x: clamp(x), y: clamp(y) } : p,
     );
-    if (valid(points)) change({ points });
+    if (valid(points)) change({ points, missed: false });
   }
   async function finish() {
     const files: File[] = [];
@@ -387,6 +367,12 @@ export function Capture({
                     ? "The crop uses a standard card ratio."
                     : ""}
             </p>
+            {shot.missed && (
+              <p role="status">
+                No clear paper outline found. Drag the four corners to adjust
+                the crop or keep the current frame.
+              </p>
+            )}
             <div className="capViews">
               <div className="capPhoto">
                 <canvas ref={original} />
@@ -448,10 +434,19 @@ export function Capture({
               </div>
             </div>
             <div className="capRow">
-              <button onClick={() => change({ points: edges(shot.image) })}>
+              <button
+                onClick={() => {
+                  const detected = edges(shot.image);
+                  change(
+                    detected
+                      ? { points: detected, missed: false }
+                      : { missed: true },
+                  );
+                }}
+              >
                 Detect edges
               </button>
-              <button onClick={() => change({ points: full() })}>
+              <button onClick={() => change({ points: full(), missed: false })}>
                 Full image
               </button>
               <button onClick={rotate}>
