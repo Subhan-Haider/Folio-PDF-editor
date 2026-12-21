@@ -1,6 +1,16 @@
-# Folio PDF editor
+<img src="public/folio-180.png" alt="" width="72" height="72">
 
-Install Node 24, Python with pip, and Microsoft Edge for browser tests. From PowerShell in this folder run
+# Folio PDF Editor
+
+Folio is a PDF editor and document scanner built with Next.js, TypeScript and Python. Open a PDF, scan paper pages, or start with a blank document. Edit text overlays, place signatures, organize pages and export a finished copy from the same workspace.
+
+![Folio desktop editor with page thumbnails, document canvas and properties panel](design/editor-desktop.png)
+
+[Mobile preview](design/editor-mobile.png) · [Dark mode](design/dark-desktop.png) · [Design and test report](design/README.md) · [PNG logo](public/folio-512.png)
+
+## Quick start on Windows
+
+Install Node.js 24 and Python with pip. Microsoft Edge is required for the browser tests. In PowerShell, run these commands from the repository root.
 
 ```powershell
 npm.cmd ci
@@ -10,7 +20,15 @@ python -m uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 npm.cmd run dev -- -p 3111
 ```
 
-Open http://localhost:3111. Run `npm.cmd test` in another terminal, then `.venv/Scripts/python.exe backend_test.py`. For production run `npm.cmd run build` then `npm.cmd start`.
+Open [Folio](http://localhost:3111). The Next.js app starts the Python processor when needed. Keep the terminal open while editing. For a local production build, run `npm.cmd run build` followed by `npm.cmd start -- -p 3111`.
+
+## First document
+
+1. Choose **Open PDF**, **New blank PDF** or **Scan document**.
+2. Press **Ctrl+K** to find tools or **Ctrl+F** to search the document.
+3. Choose **Download** to save a PDF, or **Export** for additional output options.
+
+Basic editing and OCR run in the browser. Advanced tools send selected content to the application server. See [file handling](FILE_HANDLING.md) before using a remote installation.
 
 ## Editing
 
@@ -86,4 +104,3 @@ Run `npm.cmd test` with the editor running on port 3111. In addition, run these 
 ```
 
 Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.
-
