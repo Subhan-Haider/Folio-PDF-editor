@@ -1,0 +1,43 @@
+{
+  "name": "folio",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node test.mjs && node objects.test.mjs && node touch.test.mjs && node tools.test.mjs && node reader.test.mjs && node formats.test.mjs && node capture.test.mjs && node long.test.mjs",
+    "postinstall": "node assets.mjs"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fflate": "^0.8.4",
+    "idb-keyval": "^6.3.0",
+    "konva": "^10.14.0",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.7.284",
+    "playwright": "^1.66.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tesseract.js": "^7.0.0",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "pngjs": "^7.0.0"
+  }
+}

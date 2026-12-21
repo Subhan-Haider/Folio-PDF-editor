@@ -1,0 +1,53 @@
+# Folio technology and compatibility review
+
+Snapshot taken in the Windows workspace on 21 December 2026. Local versions come from installed packages, the project virtual environment and the loaded libqpdf. Upstream columns record the npm latest tag, the PyPI release or the project release page at inspection. Registry links are live and may move. A dash means no direct dependency or executable identified. Versions identify candidates, not a claim of end-to-end compatibility. No dependency changes were made for this review.
+
+## Rendering, editing and UI
+
+| Component and upstream source | Local | Upstream | License | Decision and constraint |
+|---|---|---|---|---|
+| [Node.js](https://nodejs.org/en/about/previous-releases) · [release index](https://nodejs.org/dist/index.json) | 24.21.0 | 26.15.1 LTS | MIT plus bundled notices | Keep the tested Node 24 line. Run server routes in Node with subprocess support. A static host cannot run the Python tools. |
+| [Next.js](https://registry.npmjs.org/next/latest) | 16.5.3 | 16.5.3 | MIT | App Router, React client workspace and same-origin processing route. Node minimum 20.9 for this release. PDF.js imposes a higher floor. |
+| [React](https://registry.npmjs.org/react/latest) | 19.3.1 | 19.3.1 | MIT | Match react-dom. Keep expensive document proxies outside serialized history. |
+| [TypeScript](https://registry.npmjs.org/typescript/latest) | 5.9.3 | 7.1.2 | Apache-2.0 | Keep the existing compiler pending a dedicated migration test of Next, JSX, worker and typed array types. |
+| [Tailwind CSS](https://registry.npmjs.org/tailwindcss/latest) | 4.3.5 | 4.3.5 | MIT | Keep the matched PostCSS plugin. Modern CSS requirements affect Firefox support. |
+| [shadcn CLI](https://registry.npmjs.org/shadcn/latest) and [Radix Slot](https://registry.npmjs.org/@radix-ui/react-slot/latest) | — / 1.5.4 | 4.24.1 / 1.5.4 | MIT | The repository has a custom button and Radix Slot. shadcn is a source generator option. Evaluate each added primitive for focus, keyboard and touch behavior. |
+| [Lucide React](https://registry.npmjs.org/lucide-react/latest) | 1.94.0 | 1.94.0 | ISC | Compatible with React 19. Give icon-only controls accessible names. |
+| [PDF.js distribution](https://registry.npmjs.org/pdfjs-dist/latest) · [source](https://github.com/mozilla/pdf.js) | 5.7.284 | 6.5.438 | Apache-2.0 | Render pages, extract text and inspect document structures. Local package specifies Node 22.13+ or 24+. Match worker and library exactly. Before a major upgrade test fonts, forms, passwords and page rotation. Review fixes before public exposure. |
+| [pdf-lib](https://registry.npmjs.org/pdf-lib/latest) · [API](https://pdf-lib.js.org/) | 1.17.1 | 1.17.1 | MIT | Copy pages, draw artwork, create fields. Rebuilding page trees can lose outlines, original forms and signature validity. Use an authorized decrypted working copy. |
+| [Konva](https://registry.npmjs.org/konva/latest) and [Fabric](https://registry.npmjs.org/fabric/latest) | 10.14.0 / — | 10.14.0 / 7.4.0 | MIT | Retain Konva transform math and DOM pointer handles. Fabric offers an alternate object model but migrating would require coordinate, history and serialization parity tests. |
+| [dnd-kit core](https://registry.npmjs.org/@dnd-kit/core/latest) · [sortable](https://registry.npmjs.org/@dnd-kit/sortable/latest) · [utilities](https://registry.npmjs.org/@dnd-kit/utilities/latest) | 6.3.1 / 10.0.0 / 3.2.2 | same | MIT | Each accepts React 16.8+. Keep stable page IDs and a dedicated drag handle. Verify keyboard reorder separately from touch. |
+| [idb-keyval](https://registry.npmjs.org/idb-keyval/latest) · [fflate](https://registry.npmjs.org/fflate/latest) | 6.3.0 / 0.8.4 | same | Apache-2.0 / MIT | Opt-in recovery and ZIP creation. Bound memory and move large batch work off the UI thread. |
+| [Playwright](https://registry.npmjs.org/playwright/latest) | 1.66.1 | 1.66.1 | Apache-2.0 | Node 20+. Edge emulation cannot validate real camera permissions, stylus pressure or Safari behavior. |
+
+## Local document processing and alternatives
+
+| Component and upstream source | Local | Upstream | License | Decision and constraint |
+|---|---|---|---|---|
+| [CPython](https://blog.python.org/2026/10/python-3150-final-is-here/) | 3.12.16 virtual environment | 3.15 major line | PSF license and included notices | Keep 3.12 for tested native wheels. Launch the project interpreter explicitly. |
+| [PyMuPDF](https://pypi.org/project/PyMuPDF/) | 1.26.5 | 2.3 | AGPL-3.0 or Artifex commercial | Local renderer, text, images and page transforms. The current major line resolved additional layout and inference dependencies in this environment. Audit any upgrade for data flow, licensing and dependency scope. Review distribution and network use terms before deployment. |
+| [pikepdf](https://pypi.org/project/pikepdf/) · [qpdf](https://github.com/qpdf/qpdf/releases) | 10.18.5 / libqpdf 12.4.2 | 10.18.5 / 12.4.3 | MPL-2.0 / [Apache-2.0](https://github.com/qpdf/qpdf) | Python 3.11+ for pikepdf. Use the bundled structural engine for password handling, metadata and stream rewriting. Separate qpdf CLI absent. Neither component renders pages. |
+| [Ghostscript](https://www.ghostscript.com/releases/) | — | 10.08.1 | AGPL or commercial | Consider an isolated conversion job only for a defined profile. Recheck fonts, links, tags and forms after rewriting. Validate archival outputs separately. |
+| [OpenCV](https://opencv.org/release/opencv-5-1-0/) · [headless wheel](https://pypi.org/project/opencv-python-headless/) | 5.1.0.95 | 5.1.0.95 wheel | Apache-2.0 plus bundled notices | Keep CPU geometry and filters in the worker process. Cap pixel count before decoding and release intermediate arrays. |
+| [OpenCV.js](https://docs.opencv.org/4.x/d5/d10/tutorial_js_root.html) · [third-party package](https://registry.npmjs.org/@techstark/opencv-js/latest) | — | 5.0.0-release.1 wrapper | Apache-2.0 | Browser-side alternative for preview. Wrapper and native library versions differ. Verify actual exported functions, WASM size and matrix cleanup before adding it. |
+| [Tesseract.js](https://registry.npmjs.org/tesseract.js/latest) · [repository](https://github.com/naptha/tesseract.js) | 7.0.0 | 7.0.0 | Apache-2.0 | Raster input via PDF.js. Host script, worker, WASM and language files locally. Installed English, French and Spanish data packages are 1.0.0 with MIT package metadata. Check the [trained data notices](https://github.com/tesseract-ocr/tessdata) separately. |
+| [Native Tesseract](https://github.com/tesseract-ocr/tesseract/releases) | — | 5.5.6 | Apache-2.0 | Optional offline batch process. Adds binary and language deployment requirements. Keep language selection explicit and benchmark confidence on actual scan types. |
+| [FastAPI](https://pypi.org/project/fastapi/) | — | 0.168.4 | MIT | Python 3.11+. Current Next route already handles transfer. Consider a separate service only for durable jobs, cancellation, quotas and isolated worker pools. |
+| [LibreOffice](https://www.libreoffice.org/download/) | — | 26.8.3 | [MPL-2.0 and component notices](https://www.libreoffice.org/about-us/licenses/) | Optional headless Office importer. Require fresh profiles, macro restrictions, no external network and cleanup. Fonts and pagination need fixture comparisons. |
+| [python-docx](https://pypi.org/project/python-docx/) · [python-pptx](https://pypi.org/project/python-pptx/) | 1.2.0 / 1.0.2 | same | MIT | Structured Office I/O. Appearance and editability trade off in page image exports. No Word or PowerPoint layout engine. |
+| [openpyxl](https://pypi.org/project/openpyxl/) · [XlsxWriter](https://pypi.org/project/XlsxWriter/) | 3.1.5 / 3.3.7 | same | MIT / BSD-2-Clause | Read cached cells and write extracted tables. Disable formula and URL interpretation for untrusted strings. |
+| [Pillow](https://pypi.org/project/pillow/) · [NumPy](https://pypi.org/project/numpy/) | 13.0.0 / 2.5.5 | same | MIT-CMU / BSD-3-Clause plus included licenses | Python minimums 3.11 and 3.12 respectively. Decode with pixel and frame bounds. Validate orientation, alpha and color conversion. |
+
+## Browser and performance gates
+
+The [Next.js browser baseline](https://nextjs.org/docs/architecture/supported-browsers) and [Tailwind v4 CSS baseline](https://tailwindcss.com/docs/upgrade-guide) together suggest starting tests at Chrome and Edge 111, Safari 16.4 and Firefox 128. These are framework floors. They do not establish compatibility of the PDF.js modern build or OCR workers. Run current browser and physical-device tests before publishing support claims.
+
+| Platform capability | Integration choice | Failure and privacy handling |
+|---|---|---|
+| [Camera API](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) | HTTPS or localhost, explicit user action and permission. Prefer the rear camera. | Offer image selection when unavailable. Stop tracks when leaving capture. Plain HTTP to a LAN IP is insufficient. |
+| [Workers and OffscreenCanvas](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas) | Detect support. Use transferable buffers for disposable copies and keep original document bytes intact. | Fall back to bounded main-thread rendering where needed. Cancel obsolete tasks, close image bitmaps and terminate idle OCR workers. |
+| [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Basic_Terminology) | Keep recovery opt-in. Browser storage is subject to quota and eviction. | Explain private-mode limitations. Clear local drafts on request. Do not use autosave as the only retained copy. |
+| [IntersectionObserver](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API) | Lazy rendering is a starting point. Virtualize offscreen pages and maintain a byte-budgeted bitmap cache keyed by document, page revision, rotation and scale. | A 2000 × 3000 RGBA surface alone needs about 23 MiB. Evict canvases as well as cached images. Keep keyboard navigation and screen-reader labels available. |
+| [Node child processes](https://nodejs.org/api/child_process.html) | Continue fixed executable and argument lists. Use independent jobs for expensive processing. | Bound upload, decompression, output and concurrency, isolate workers from network and personal files, terminate timed-out work, avoid logging data or passwords. A subprocess alone provides no sandbox. |
+
+Before shipping, regenerate the version table from the exact lockfiles, review security fixes and collect applicable notices for fonts, trained data, native binaries and bundled libraries. This matrix is a dependency-selection aid, not a distribution clearance.

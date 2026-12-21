@@ -1,0 +1,89 @@
+# Folio PDF editor
+
+Install Node 24, Python with pip, and Microsoft Edge for browser tests. From PowerShell in this folder run
+
+```powershell
+npm.cmd ci
+python -m pip install uv
+python -m uv venv --python 3.12
+python -m uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+npm.cmd run dev -- -p 3111
+```
+
+Open http://localhost:3111. Run `npm.cmd test` in another terminal, then `.venv/Scripts/python.exe backend_test.py`. For production run `npm.cmd run build` then `npm.cmd start`.
+
+## Editing
+
+Open a PDF or create a blank page. Sign lets you draw, type or upload. Insert adds initials, shapes, stamps, QR codes, watermarks, date and time labels, comments and fillable text fields. With Text, Image or Highlight, tap a page to place the object.
+
+Drag objects and their corner handles. Drag the circular handle to rotate. Shift preserves proportions or snaps rotation to 15° increments. Signatures, groups and QR codes resize proportionally by default. Double-click text or use the pencil button. Use the gear button for coordinates, sizing, color, layers, grid snapping and moving objects between pages. Coordinates refer to the object's center in displayed page points.
+
+Use Multi or Shift-click to select more than one object. The properties panel offers grouping, alignment and spacing. Select layer names to reach covered objects. Lock prevents direct editing. Hidden layers are omitted from downloads.
+
+- Arrows nudge selected objects. Shift increases the step. With no selection, left and right navigate pages.
+- Escape cancels a drag or deselects. Delete removes selected objects.
+- Ctrl/Cmd with A, C, X, V or D selects all visible objects, copies, cuts, pastes or duplicates. The clipboard is internal.
+- Ctrl/Cmd with O, S, Z or Y opens, downloads, undoes or redoes.
+- Pinch to zoom and use two fingers to pan. The Hand tool pans with a mouse.
+
+## Storage and output
+
+Autosave is optional. It stores one session including the original PDF, artwork, signatures and history in this browser's IndexedDB. Pause briefly after editing before closing. Restore or forget the saved session on the starting screen. Turning autosave off clears the stored session. Download separately to keep a finished file.
+
+Objects stay editable in the session. Export embeds their artwork as transparent PNGs over the original pages and includes a text layer for basic Latin text boxes. Reopening the PDF does not reconstruct editor layers. Comments are visible notes. Signatures are visual marks without certificate validation. New form fields are fillable PDF text widgets. At non-right-angle rotations the visible border rotates while the input area uses the axis-aligned bounding rectangle. Existing PDF content cannot be selected as editor objects. Keep the original since rebuilding edited pages may lose existing forms, outlines or signature validity. Opening protected PDFs requires the correct password. Autosave stores the unlocked working copy. Use Protect to encrypt an exported file.
+
+## Implementation and tests
+
+Next.js App Router, React, Tailwind and Lucide provide the workspace. app/page.tsx manages document history and persistence. app/objects.tsx handles pointer gestures and object operations. app/art.ts uses Konva transforms, canvas and qrcode. app/composer.tsx handles object creation. app/engine.tsx renders with PDF.js and exports with pdf-lib. When upgrading pdfjs-dist, copy node_modules/pdfjs-dist/build/pdf.worker.min.mjs to public again.
+
+Playwright tests cover basic document workflows, exported signature placement on cropped and rotated pages, history, grouping, layers, clipboard, forms, autosave, emulated mobile touch and insertion. Tests use Microsoft Edge and port 3111. Run on physical devices for stylus and browser-specific behavior.
+
+
+## Page and file tools
+
+- Open or drop one or more PDFs, JPGs, PNGs, DOCX, XLSX or PPTX files. Dropping files over an open document starts Merge. The Open button replaces the session.
+- Merge previews incoming pages. Deselect unwanted pages, drag the grips and choose an insertion point. With all imported pages selected a grip moves one page. With a subset selected a grip on a selected page moves the subset.
+- Organize edits the live document. Click thumbnails to select, then drag a grip or use the operation buttons. Close the tool to undo or redo. Crop margins are percentages of the displayed page. Cropping is not secure redaction. Resize fits proportionally. Page numbering uses the current order when applied.
+- Split previews output groups without editing the workspace. For example, enter `1-3; 4,6; 5` in Ranges to produce three files. Download a group or the entire ZIP. Extract accepts comma-separated page ranges.
+- Convert and Compress use the current edited pages. Word can contain page images or extracted text. PowerPoint uses page images. Excel extracts detected tables or lines of text. HTML includes images. Text-based modes require selectable text. DOCX import places inline images on separate pages, XLSX imports cached cell values and PPTX supports basic text, tables and pictures. These imports simplify fonts, complex layouts, charts and unsupported scripts. Legacy binary Office files are unsupported.
+- JPEG compression converts pages to pixels, which flattens text and fields. Lossless recompresses PDF streams and removes document metadata. Compare the actual sizes since output can grow. Downloaded variants leave the open session editable.
+- Scan runs OpenCV edge detection and perspective correction on existing pages with a line-based deskew fallback. Import camera photos through Open or Merge. It needs a visible outline or straight lines. Scan and Filters rasterize page backgrounds. Existing editor objects remain separate at their page coordinates. Check alignment when the scan changes perspective. Native annotations can become flat artwork.
+- Protect applies to its downloaded copy. Export provides Save As, printing through the browser PDF viewer, metadata removal, annotation flattening and structural rewriting with pikepdf for readable files. Repair cannot recover missing content or files that fail to open. Removing metadata is not a comprehensive privacy scrub.
+
+## Local processing and deployment
+
+The editor uses a growing PDF source pool to preserve undo across imports and background edits. Each page instance has a stable ID and a one-based source index. Autosave can include deleted pages, pre-crop content and previous edits. Disable it or forget the saved session when finished on a shared computer.
+
+Basic editing, merging, splitting and page ordering run in the browser. PDF.js uses its bundled worker. Server tools post file bytes to the same-origin Next.js route in app/api/process. This includes protected and Office input, conversions, compression, scan, filters, crop, resize, encryption, repair and flattening. process_pdf.py runs in a separate Python process with pipe input and output. No document database or external conversion service is used. Run from this project directory with the Python environment available. Requests are limited to 150 MB and the processor has a two-minute timeout. Large files can hit browser or server memory limits.
+
+Designed for local use. A remote deployment sends processed pages and supplied passwords to that host. Before exposing the service publicly, review process isolation, authentication, resource limits and licensing, particularly PyMuPDF's AGPL or commercial terms.
+
+
+## Camera, recognition and navigation
+
+Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Auto-detection favors light paper against a darker background. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
+
+Use **Scan** for server-side correction of an existing PDF page. Perform perspective changes before OCR. Re-run recognition after Scan. Filters include background whitening, shadow reduction, denoising, enhancement, saturation and sharpness. Choose Preview changes to compare the processed pages before applying.
+
+**OCR** defaults to the current page. Clear the page field to process all pages. Recognition uses locally hosted Tesseract.js with English, Spanish and French packs. The install script copies the worker, WASM bundles and language data into public/ocr. Run `node assets.mjs` after a dependency upgrade or if npm lifecycle scripts were disabled. No remote OCR API is involved. Recognition reads the underlying page without new editor objects. Check results before relying on them. Recognizing digital text can produce duplicate search hits. The exported hidden text uses Helvetica with limited Latin coverage. The text download preserves the recognized Unicode string. OCR is undoable.
+
+Use **Search** or Ctrl/Cmd+F to find pages, read OCR, navigate internal outline destinations and session bookmarks, or download source attachments. Attachment names receive a .download suffix. Bookmarks remain in session state. Source outlines and attachments can disappear when rebuilding a PDF. In Continuous and Facing views click an inactive page before editing it. Canvases outside the viewport margin release their pixel buffers. The editor retains original bytes, page metadata, DOM nodes and editing history in memory.
+
+Use the plus next to the filename to open a second document tab. Click a filename to rename it or choose Duplicate document in the page panel. Tabs live in memory. Switching tabs turns off autosave to avoid replacing the one recovery slot. Download important work from each tab before leaving.
+
+Insert supports underline, strikeout and freehand overlays. Select a Text object to adjust font, emphasis or alignment. Select a signature or initials to save one reusable signature locally. It is unencrypted in this browser profile. Use the trash icon beside the saved signature to forget it. Copies in documents and autosave are separate. Copy to other pages places an object at the same relative location with proportional scaling.
+
+Convert also exports WebP, BMP, TIFF and SVG. Use Open or Merge to import WebP, BMP and TIFF through the local processing service. TIFF uses a source preview. The current implementation supports SVG output only.
+
+## Validation and planning
+
+Run `npm.cmd test` with the editor running on port 3111. In addition, run these Python checks from the project directory.
+
+```powershell
+.venv/Scripts/python.exe backend_test.py
+.venv/Scripts/python.exe formats_test.py
+.venv/Scripts/python.exe filters_test.py
+```
+
+Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.
+

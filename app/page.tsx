@@ -1,0 +1,1083 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  FileText,
+  FolderOpen,
+  Download,
+  Undo2,
+  Redo2,
+  MousePointer2,
+  Hand,
+  Type,
+  Highlighter,
+  ImagePlus,
+  RotateCcw,
+  RotateCw,
+  Copy,
+  Trash2,
+  FilePlus2,
+  FileOutput,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Maximize,
+  PanelLeft,
+  PanelRight,
+  ChevronDown,
+  CheckCircle2,
+  GripVertical,
+  Layers,
+  Scan,
+  Sun,
+  Moon,
+} from "lucide-react";
+import { Button } from "../components/button";
+import { read, save, Preview, Sheet } from "./engine";
+import { PDFDocument } from "pdf-lib";
+
+import { useObjects } from "./objects";
+import { rotateSheet } from "./art";
+import { get, set, del } from "idb-keyval";
+import { Workbench } from "./workbench";
+import { join, source, accept } from "./pipeline";
+import { Sort } from "./sort";
+import {
+  Camera,
+  Combine,
+  Scissors,
+  LayoutGrid,
+  Repeat2,
+  Minimize2,
+  ScanLine,
+  SlidersHorizontal,
+  Shield,
+  FileDown,
+  Pencil,
+  PenTool,
+} from "lucide-react";
+import { Capture } from "./capture";
+import { Library } from "./library";
+import { Search, ScanText, BookOpen } from "lucide-react";
+type Draft = {
+  name: string;
+  bytes: Uint8Array;
+  history: Sheet[][];
+  step: number;
+  index: number;
+};
+type Session = Awaited<ReturnType<typeof read>> & {
+  bytes: Uint8Array;
+  name: string;
+};
+export default function Editor() {
+  const [file, F] = useState<Session>(),
+    [history, H] = useState<Sheet[][]>([]),
+    [step, S] = useState(0),
+    [index, I] = useState(0),
+    [zoom, Z] = useState(100),
+    [tool, T] = useState("Select"),
+    [left, L] = useState(true),
+    [right, R] = useState(true),
+    [dark, D] = useState(false),
+    [busy, B] = useState(""),
+    [error, E] = useState(""),
+    [space, W] = useState(700),
+    [asset, A] = useState("");
+  const input = useRef<HTMLInputElement>(null),
+    photo = useRef<HTMLInputElement>(null),
+    area = useRef<HTMLElement>(null),
+    drag = useRef(0),
+    seq = useRef(0);
+  const pages = history[step] || [],
+    s = pages[index],
+    n = pages.length;
+  const [panel, Panel] = useState(""),
+    [initial, Init] = useState<File[]>([]);
+  function launch(v: string, files: File[] = []) {
+    objects.reset();
+    Init(files);
+    Panel(v);
+  }
+  async function apply(b: Uint8Array, list: Sheet[], i: number) {
+    if (!file) return;
+    const bytes = await join([file.bytes, b]),
+      data = await read(bytes);
+    F({ ...data, name: file.name, bytes });
+    change(list, i);
+    file.doc.destroy();
+  }
+  const [view, View] = useState("Single");
+  const objects = useObjects({
+    pages,
+    index,
+    tool,
+    T,
+    asset,
+    change,
+    error: E,
+    show: () => {
+      R(true);
+      if (innerWidth < 680) L(false);
+    },
+  });
+  type Tab = {
+    file: Session;
+    history: Sheet[][];
+    index: number;
+    step: number;
+    zoom: number;
+    view: string;
+  };
+  const [tabs, Tabs] = useState<Tab[]>([]);
+  function changeTab(next?: Tab, discard = false) {
+    if (busy) return;
+    if (
+      discard &&
+      step &&
+      !confirm("Close this document and discard unsaved changes?")
+    )
+      return;
+    const others = tabs.filter((t) => t !== next);
+    if (file && !discard)
+      others.push({ file, history, index, step, zoom, view });
+    if (discard) file?.doc.destroy();
+    Tabs(others);
+    objects.clear();
+    E("");
+    Auto(false);
+    A("");
+    F(next?.file);
+    H(next?.history || []);
+    I(next?.index || 0);
+    S(next?.step || 0);
+    Z(next?.zoom || 100);
+    View(next?.view || "Single");
+    requestAnimationFrame(() => {
+      area.current?.scrollTo(0, 0);
+      if (next?.view === "Continuous")
+        area.current
+          ?.querySelectorAll(".spreadPage")
+          [next.index]?.scrollIntoView({ block: "start" });
+    });
+  }
+  async function duplicateTab() {
+    if (!file) return;
+    B("Duplicating…");
+    try {
+      const data = await read(file.bytes);
+      Tabs([
+        ...tabs,
+        {
+          file: {
+            ...file,
+            ...data,
+            name: file.name.replace(/\.pdf$/i, "") + " copy.pdf",
+          },
+          history,
+          index,
+          step,
+          zoom,
+          view,
+        },
+      ]);
+    } catch (e) {
+      fail(e);
+    } finally {
+      B("");
+    }
+  }
+  function rename() {
+    if (!file) return;
+    const value = prompt("Document name", file.name.replace(/\.pdf$/i, ""))
+      ?.trim()
+      .replace(/[\\/:*?"<>|]/g, "_");
+    if (value) F({ ...file, name: value.replace(/\.pdf$/i, "") + ".pdf" });
+  }
+  const [auto, Auto] = useState(false),
+    [saved, Saved] = useState<Draft>();
+  useEffect(() => {
+    get<Draft>("folio")
+      .then(Saved)
+      .catch(() => E("Local storage unavailable"));
+  }, []);
+  useEffect(() => {
+    if (!auto || !file) return;
+    const draft = { name: file.name, bytes: file.bytes, history, step, index };
+    const timer = setTimeout(
+      () =>
+        set("folio", draft)
+          .then(() => Saved(draft))
+          .catch(() => {
+            Auto(false);
+            E("Autosave failed. Check browser storage.");
+          }),
+      250,
+    );
+    return () => clearTimeout(timer);
+  }, [auto, file, history, step, index]);
+  async function restore() {
+    if (!saved) return;
+    try {
+      const data = await read(saved.bytes);
+      F({ ...data, name: saved.name, bytes: saved.bytes });
+      H(
+        saved.history.map((row) =>
+          row.map((p, i) => ({ ...p, id: p.id || crypto.randomUUID() })),
+        ),
+      );
+      S(saved.step);
+      I(saved.index);
+      Auto(true);
+    } catch (e) {
+      fail(e);
+    }
+  }
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef({ d: 0, x: 0, y: 0, z: 100 });
+  function fail(e: unknown) {
+    E(e instanceof Error ? e.message : "Unable to process this file");
+  }
+  async function open(f?: File, files?: File[]) {
+    if (file && step && !confirm("Discard edits and open another document?"))
+      return;
+    const id = ++seq.current;
+    B("Opening…");
+    E("");
+    try {
+      let data: Session;
+      if (!f) {
+        const d = await PDFDocument.create();
+        d.addPage([595, 842]);
+        const bytes = await d.save();
+        data = { ...(await read(bytes)), bytes, name: "Untitled.pdf" };
+      } else data = await source(files || [f]);
+      if (id !== seq.current) {
+        data.doc.destroy();
+        return;
+      }
+      if (!data.pages.length) throw Error("This PDF has no pages.");
+      file?.doc.destroy();
+      View("Single");
+      objects.clear();
+      Auto(false);
+      F(data);
+      H([data.pages]);
+      S(0);
+      go(0);
+      Z(100);
+      T("Select");
+    } catch (e) {
+      if (id === seq.current) fail(e);
+    } finally {
+      if (id === seq.current) B("");
+    }
+  }
+  useEffect(() => {
+    if (innerWidth < 960) R(false);
+    if (innerWidth < 680) L(false);
+    const obs = new ResizeObserver(([a]) => W(a.contentRect.width));
+    obs.observe(area.current!);
+    return () => obs.disconnect();
+  }, []);
+  function go(i: number) {
+    I(i);
+    if (view === "Continuous")
+      requestAnimationFrame(() =>
+        area.current
+          ?.querySelectorAll(".spreadPage")
+          [i]?.scrollIntoView({ block: "start" }),
+      );
+    else area.current?.scrollTo(0, 0);
+  }
+  function change(list: Sheet[], i = index) {
+    H([...history.slice(0, step + 1), list]);
+    S(step + 1);
+    I(Math.min(i, list.length - 1));
+  }
+  function undo(d: number) {
+    if (history[step + d]) {
+      S(step + d);
+      I(Math.min(index, history[step + d].length - 1));
+    }
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        panel ||
+        document.querySelector("dialog[open]") ||
+        e.target instanceof HTMLInputElement
+      )
+        return;
+      if (file && (e.ctrlKey || e.metaKey) && e.key === "f") {
+        e.preventDefault();
+        launch("Search");
+        return;
+      }
+      if (objects.key(e)) return;
+      if (e.ctrlKey || e.metaKey) {
+        if (["z", "y", "o", "s"].includes(e.key)) {
+          e.preventDefault();
+          if (e.key === "o") input.current?.click();
+          else if (e.key === "s") download(false);
+          else undo(e.shiftKey || e.key === "y" ? 1 : -1);
+        }
+      } else if (e.key === "ArrowRight" && index < n - 1) go(index + 1);
+      else if (e.key === "ArrowLeft" && index) go(index - 1);
+      else if (e.key === "Escape") T("Select");
+    }
+    function warn(e: BeforeUnloadEvent) {
+      if (step || tabs.some((t) => t.step)) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    window.addEventListener("keydown", key);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("beforeunload", warn);
+    };
+  });
+  async function download(one: boolean) {
+    if (!file || busy) return;
+    B("Saving…");
+    E("");
+    try {
+      const bytes =
+        one || step || file.doc.numPages !== n
+          ? await save(file.bytes, one ? [s] : pages)
+          : file.bytes;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+      );
+      a.download = one ? "Page-" + (index + 1) + ".pdf" : file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch (e) {
+      fail(e);
+    } finally {
+      B("");
+    }
+  }
+  function patch(p: Partial<Sheet>) {
+    change(pages.map((v, i) => (i === index ? { ...v, ...p } : v)));
+  }
+  function sheet(p: Sheet, w: number, thumb = false, doc = file!.doc) {
+    const angle = p.rotation + p.angle,
+      odd = angle % 180 !== 0,
+      h = w * (odd ? p.width / p.height : p.height / p.width),
+      width = odd ? h : w;
+    return (
+      <div className="paper" style={{ width: w, height: h }}>
+        <div
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: "50%",
+            width,
+            height: odd ? w : h,
+            transform: "translate(-50%,-50%) rotate(" + angle + "deg)",
+          }}
+        >
+          <Preview
+            doc={doc}
+            s={p}
+            width={width}
+            onError={() => E("Could not render page " + p.index)}
+          />
+        </div>
+        {objects.layer(p, thumb, w)}
+      </div>
+    );
+  }
+  function btn(
+    label: string,
+    Icon: typeof Plus,
+    fn: () => void,
+    disabled = false,
+    active = false,
+    show = false,
+  ) {
+    return (
+      <Button
+        title={label}
+        aria-label={label}
+        disabled={disabled}
+        className={active ? "active" : ""}
+        onClick={fn}
+      >
+        <Icon />
+        {show && label}
+      </Button>
+    );
+  }
+  function display() {
+    const width = (Math.max(140, Math.min(space - 32, 630)) * zoom) / 100;
+    if (view === "Single") return sheet(s, width);
+    const start = view === "Facing" ? index - (index % 2) : 0;
+    const list = view === "Facing" ? pages.slice(start, start + 2) : pages;
+    return (
+      <div className={"spread " + view}>
+        {list.map((p, j) => (
+          <div
+            key={p.id}
+            className={"spreadPage " + (j + start === index ? "current" : "")}
+            onClick={() => {
+              if (j + start !== index) I(j + start);
+            }}
+          >
+            {sheet(
+              p,
+              view === "Facing"
+                ? Math.min(width, ((space - 42) * zoom) / 200)
+                : width,
+              j + start !== index,
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const rotate = (a: number) => patch(rotateSheet(s, a));
+  return (
+    <main
+      className={dark ? "dark" : ""}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length) {
+          if (file) launch("Merge", files);
+          else open(files[0], files);
+        }
+      }}
+    >
+      <input
+        hidden
+        type="file"
+        accept={accept}
+        multiple
+        ref={input}
+        onChange={(e) => {
+          if (e.target.files?.length)
+            open(e.target.files[0], Array.from(e.target.files));
+          e.target.value = "";
+        }}
+      />
+      <input
+        hidden
+        type="file"
+        accept="image/png,image/jpeg"
+        ref={photo}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const img = await createImageBitmap(f),
+              c = document.createElement("canvas");
+            c.width = img.width;
+            c.height = img.height;
+            c.getContext("2d")!.drawImage(img, 0, 0);
+            A(c.toDataURL());
+            T("Image");
+          } catch {
+            E("Invalid image");
+          }
+        }}
+      />
+      <header>
+        <strong>
+          <Layers />
+          Folio
+        </strong>
+        <i />
+        <FileText className="muted" />
+        {file ? (
+          <button className="docname" title="Rename document" onClick={rename}>
+            <b className="truncate">{file.name}</b>
+          </button>
+        ) : (
+          <b className="truncate">PDF Editor</b>
+        )}
+        {file && (
+          <button
+            title="New document tab"
+            disabled={!!busy}
+            onClick={() => changeTab()}
+          >
+            <Plus />
+          </button>
+        )}
+        <div className="grow" />
+        <button title="Camera" onClick={() => launch("Camera")}>
+          <Camera />
+          <span>Camera</span>
+        </button>
+        {btn("Toggle theme", dark ? Sun : Moon, () => D(!dark))}
+        <button
+          className="outlineBtn"
+          title="Open PDF"
+          onClick={() => input.current?.click()}
+        >
+          <FolderOpen />
+          <span>Open PDF</span>
+        </button>
+        <button
+          className="primary"
+          disabled={!s || !!busy}
+          title="Download PDF"
+          onClick={() => download(false)}
+        >
+          <Download />
+          <span>Download</span>
+        </button>
+      </header>
+      {tabs.length > 0 && (
+        <div className="tablist">
+          {tabs.map((t, i) => (
+            <button disabled={!!busy} key={i} onClick={() => changeTab(t)}>
+              {t.file.name}
+              {t.step ? " •" : ""}
+            </button>
+          ))}
+          <b>{file?.name || "New document"}</b>
+          <button
+            disabled={!!busy}
+            title="Close tab"
+            onClick={() => changeTab(tabs[0], true)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {file && (
+        <div className="toolstrip">
+          <button onClick={() => launch("Search")}>
+            <Search />
+            Search
+          </button>
+          <button onClick={() => launch("OCR")}>
+            <ScanText />
+            OCR
+          </button>
+          {[
+            "Edit",
+            "Sign",
+            "Merge",
+            "Split",
+            "Organize",
+            "Convert",
+            "Compress",
+            "Scan",
+            "Filters",
+            "Protect",
+            "Export",
+          ].map((v, i) => {
+            const Icon = [
+              Pencil,
+              PenTool,
+              Combine,
+              Scissors,
+              LayoutGrid,
+              Repeat2,
+              Minimize2,
+              ScanLine,
+              SlidersHorizontal,
+              Shield,
+              FileDown,
+            ][i];
+            return (
+              <button
+                key={v}
+                title={i === 1 ? "Signature" : undefined}
+                className={i === 0 ? "active" : ""}
+                onClick={() => {
+                  if (i === 0) {
+                    objects.reset();
+                    R(true);
+                  } else if (i === 1) objects.sign();
+                  else launch(v);
+                }}
+              >
+                <Icon />
+                {v}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {panel === "Camera" ? (
+        <Capture
+          close={() => Panel("")}
+          submit={async (files) => {
+            const data = await source(files);
+            if (!file) {
+              F({ ...data, name: "Scan.pdf" });
+              H([data.pages]);
+              S(0);
+              go(0);
+            } else {
+              try {
+                await apply(
+                  data.bytes,
+                  [
+                    ...pages,
+                    ...data.pages.map((p) => ({
+                      ...p,
+                      index: p.index + file.doc.numPages,
+                    })),
+                  ],
+                  n,
+                );
+              } finally {
+                data.doc.destroy();
+              }
+            }
+          }}
+        />
+      ) : file && ["Search", "OCR"].includes(panel) ? (
+        <Library
+          file={file}
+          pages={pages}
+          index={index}
+          go={go}
+          change={change}
+          start={panel}
+          close={() => Panel("")}
+        />
+      ) : (
+        file &&
+        panel && (
+          <Workbench
+            key={panel}
+            tool={panel}
+            file={file}
+            pages={pages}
+            index={index}
+            initial={initial}
+            close={() => {
+              Panel("");
+              Init([]);
+            }}
+            change={change}
+            apply={apply}
+            sheet={sheet}
+          />
+        )
+      )}
+      {file && (
+        <nav>
+          {btn(
+            "Toggle pages",
+            PanelLeft,
+            () => {
+              L(!left);
+              if (innerWidth < 680) R(false);
+            },
+            false,
+            left,
+          )}
+          <i />
+          {btn("Undo", Undo2, () => undo(-1), !step)}
+          {btn("Redo", Redo2, () => undo(1), step >= history.length - 1)}
+          <i />
+          {btn(
+            "Select",
+            MousePointer2,
+            () => T("Select"),
+            false,
+            tool === "Select",
+            true,
+          )}
+          {btn("Hand", Hand, () => T("Hand"), false, tool === "Hand")}
+          <i />
+          {objects.controls}
+          {btn("Text", Type, () => T("Text"), false, tool === "Text", true)}
+          {btn(
+            "Highlight",
+            Highlighter,
+            () => T("Highlight"),
+            false,
+            tool === "Highlight",
+            true,
+          )}
+          {btn(
+            "Image",
+            ImagePlus,
+            () => photo.current?.click(),
+            false,
+            tool === "Image",
+            true,
+          )}
+          <div className="grow" />
+          <label className="insert">
+            <BookOpen />
+            <span>{view}</span>
+            <select
+              aria-label="View mode"
+              value={view}
+              onChange={(e) => {
+                View(e.target.value);
+                if (e.target.value === "Continuous")
+                  requestAnimationFrame(() =>
+                    area.current
+                      ?.querySelectorAll(".spreadPage")
+                      [index]?.scrollIntoView({ block: "start" }),
+                  );
+              }}
+            >
+              {["Single", "Continuous", "Facing"].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          {btn("Fullscreen", Maximize, () =>
+            document.fullscreenElement
+              ? document.exitFullscreen()
+              : document.documentElement.requestFullscreen(),
+          )}
+          {btn(
+            "Toggle page tools",
+            PanelRight,
+            () => {
+              R(!right);
+              if (innerWidth < 680) L(false);
+            },
+            false,
+            right,
+          )}
+        </nav>
+      )}
+      <section>
+        {objects.dialog}
+        {objects.floating}
+        {file && left && (
+          <aside>
+            <h2>
+              Pages <small>{n}</small>
+              <div className="grow" />
+              {btn("New blank PDF", FilePlus2, () => open())}
+            </h2>
+            <div className="thumbs">
+              <Sort
+                items={pages}
+                selected={[]}
+                onSort={(list) =>
+                  change(
+                    list,
+                    list.findIndex((p) => p.id === s.id),
+                  )
+                }
+                render={(p, i) => (
+                  <button
+                    onClick={() => {
+                      go(i);
+                      if (innerWidth < 680) L(false);
+                    }}
+                    className={i === index ? "chosen" : ""}
+                  >
+                    {sheet(p, 112, true)}
+                    <span>{i + 1}</span>
+                  </button>
+                )}
+              />
+            </div>
+          </aside>
+        )}
+        <article
+          ref={area}
+          style={{
+            cursor:
+              tool === "Hand"
+                ? "grab"
+                : tool === "Select"
+                  ? "default"
+                  : "crosshair",
+            touchAction: "none",
+          }}
+          onPointerDownCapture={(e) => {
+            if (e.pointerType === "touch") {
+              const map = fingers.current;
+              map.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (map.size === 2) {
+                objects.cancel();
+                const [a, b] = Array.from(map.values());
+                pinch.current = {
+                  d: Math.hypot(a.x - b.x, a.y - b.y),
+                  x: (a.x + b.x) / 2,
+                  y: (a.y + b.y) / 2,
+                  z: zoom,
+                };
+                e.stopPropagation();
+              }
+            }
+            if (tool === "Hand") e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMoveCapture={(e) => {
+            const map = fingers.current,
+              prev = map.get(e.pointerId);
+            if (prev) {
+              map.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (map.size === 2) {
+                const [a, b] = Array.from(map.values()),
+                  q = pinch.current,
+                  x = (a.x + b.x) / 2,
+                  y = (a.y + b.y) / 2;
+                Z(
+                  Math.max(
+                    25,
+                    Math.min(
+                      300,
+                      Math.round(
+                        (q.z * Math.hypot(a.x - b.x, a.y - b.y)) /
+                          Math.max(q.d, 1),
+                      ),
+                    ),
+                  ),
+                );
+                e.currentTarget.scrollBy(q.x - x, q.y - y);
+                q.x = x;
+                q.y = y;
+                e.stopPropagation();
+              } else if (
+                tool === "Hand" ||
+                !(e.target as HTMLElement).closest("[data-id],.handle")
+              )
+                e.currentTarget.scrollBy(
+                  prev.x - e.clientX,
+                  prev.y - e.clientY,
+                );
+            } else if (tool === "Hand" && e.buttons)
+              e.currentTarget.scrollBy(-e.movementX, -e.movementY);
+          }}
+          onPointerUpCapture={(e) => {
+            fingers.current.delete(e.pointerId);
+          }}
+          onPointerCancelCapture={(e) => {
+            fingers.current.delete(e.pointerId);
+          }}
+        >
+          {s && display()}
+          {!file && (
+            <div className="flex flex-col items-center justify-center min-h-full gap-5 text-center">
+              <FileText
+                style={{ width: 52, height: 52, color: "var(--blue)" }}
+              />
+              <h1 className="text-2xl font-semibold">Drop a PDF here</h1>
+              <small>
+                Also accepts images and Office files. Office imports use the
+                local server and simplify layout.
+              </small>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button
+                  className="primary"
+                  onClick={() => input.current?.click()}
+                >
+                  <FolderOpen />
+                  Open PDF
+                </button>
+                <button className="outlineBtn" onClick={() => open()}>
+                  <FilePlus2 />
+                  New blank PDF
+                </button>
+              </div>
+              {saved && (
+                <div className="flex flex-wrap justify-center">
+                  <button onClick={restore}>Restore {saved.name}</button>
+                  <button
+                    onClick={() => del("folio").then(() => Saved(undefined))}
+                  >
+                    Forget saved session
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </article>
+        {right && s && (
+          <aside className="tools">
+            <label className="auto">
+              <input
+                type="checkbox"
+                checked={auto}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    if (
+                      !saved ||
+                      confirm(
+                        "Replace the previous saved session on this device?",
+                      )
+                    )
+                      Auto(true);
+                  } else {
+                    Auto(false);
+                    del("folio").then(() => Saved(undefined));
+                  }
+                }}
+              />
+              Autosave on this device
+            </label>
+            {objects.panel}
+            <h2>Page tools</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {btn(
+                "Rotate left",
+                RotateCcw,
+                () => rotate(-90),
+                false,
+                false,
+                true,
+              )}
+              {btn(
+                "Rotate right",
+                RotateCw,
+                () => rotate(90),
+                false,
+                false,
+                true,
+              )}
+              {btn(
+                "Duplicate",
+                Copy,
+                () =>
+                  change(
+                    [
+                      ...pages.slice(0, index + 1),
+                      { ...s, id: crypto.randomUUID() },
+                      ...pages.slice(index + 1),
+                    ],
+                    index + 1,
+                  ),
+                false,
+                false,
+                true,
+              )}
+              {btn(
+                "Extract",
+                FileOutput,
+                () => download(true),
+                false,
+                false,
+                true,
+              )}
+              {btn(
+                "Move up",
+                ChevronLeft,
+                () => {
+                  const a = pages.slice();
+                  a.splice(index - 1, 0, ...a.splice(index, 1));
+                  change(a, index - 1);
+                },
+                !index,
+                false,
+                true,
+              )}
+              {btn(
+                "Delete",
+                Trash2,
+                () => change(pages.filter((_, i) => i !== index)),
+                n === 1,
+                false,
+                true,
+              )}
+            </div>
+            <hr />
+            <h2>Document info</h2>
+            <button
+              className="outlineBtn w-full"
+              onClick={duplicateTab}
+              disabled={!!busy}
+            >
+              <Copy />
+              Duplicate document
+            </button>
+            {[
+              ["Pages", n],
+              ["Source pool", (file!.bytes.length / 1024).toFixed(1) + " KB"],
+              [
+                "Page size",
+                ((s.rotation + s.angle) % 180
+                  ? [s.height, s.width]
+                  : [s.width, s.height]
+                )
+                  .map(Math.round)
+                  .join(" × ") + " pt",
+              ],
+              [
+                "Rotation",
+                ((((s.rotation + s.angle) % 360) + 360) % 360) + "°",
+              ],
+            ].map(([k, v]) => (
+              <p key={k}>
+                {k}
+                <b>{v}</b>
+              </p>
+            ))}
+            <hr />
+            <button className="outlineBtn w-full" onClick={() => open()}>
+              <FilePlus2 />
+              New blank PDF
+            </button>
+          </aside>
+        )}
+      </section>
+      {file && (
+        <footer>
+          <div className="status">
+            <CheckCircle2 />
+            {busy || (auto ? "Autosave on" : "Processed locally")}
+          </div>
+          {btn("Previous page", ChevronLeft, () => go(index - 1), !index)}
+          <input
+            aria-label="Page number"
+            type="number"
+            min={1}
+            max={n}
+            key={index + "-" + n}
+            defaultValue={n ? index + 1 : 0}
+            onBlur={(e) => {
+              go(Math.max(0, Math.min(n - 1, Math.round(+e.target.value) - 1)));
+              e.target.value = String(
+                Math.max(1, Math.min(n, Math.round(+e.target.value))),
+              );
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+          />{" "}
+          of {n}
+          {btn("Next page", ChevronRight, () => go(index + 1), index >= n - 1)}
+          <i />
+          {btn("Zoom out", Minus, () => Z(zoom - 25), zoom <= 25)}
+          <button onClick={() => Z(100)} title="Reset zoom">
+            {zoom}%
+          </button>
+          {btn("Zoom in", Plus, () => Z(zoom + 25), zoom >= 300)}
+          {btn("Fit width", Scan, () =>
+            Z(
+              Math.max(
+                100,
+                Math.min(300, Math.floor(((space - 32) / 630) * 100)),
+              ),
+            ),
+          )}
+        </footer>
+      )}
+      {(error || busy || !["Select", "Hand"].includes(tool)) && (
+        <button
+          role="status"
+          className="toast"
+          onClick={() => {
+            E("");
+            T("Select");
+          }}
+        >
+          {error || busy || "Click the page to place " + tool.toLowerCase()} ×
+        </button>
+      )}
+    </main>
+  );
+}
