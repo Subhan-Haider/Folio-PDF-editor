@@ -5,7 +5,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node test.mjs && node objects.test.mjs && node touch.test.mjs && node tools.test.mjs && node reader.test.mjs && node formats.test.mjs && node capture.test.mjs && node long.test.mjs && node compare.test.mjs && node layout.test.mjs && node studio.test.mjs",
+    "test": "node test.mjs && node objects.test.mjs && node touch.test.mjs && node tools.test.mjs && node reader.test.mjs && node formats.test.mjs && node capture.test.mjs && node long.test.mjs && node compare.test.mjs && node layout.test.mjs && node studio.test.mjs && node navigation.test.mjs",
     "postinstall": "node assets.mjs"
   },
   "dependencies": {
