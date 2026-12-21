@@ -24,7 +24,8 @@ import {
   Maximize,
   PanelLeft,
   PanelRight,
-  ChevronDown,
+  ArrowUp,
+  Shrink,
   CheckCircle2,
   GripVertical,
   Layers,
@@ -59,6 +60,16 @@ import {
 import { Capture } from "./capture";
 import { Library } from "./library";
 import { Search, ScanText, BookOpen } from "lucide-react";
+import { Brand, Home, Commands, Action } from "../components/studio";
+import {
+  Keyboard,
+  Grid2X2,
+  Menu,
+  Settings2,
+  Bookmark,
+  UploadCloud,
+} from "lucide-react";
+import "./studio.css";
 type Draft = {
   name: string;
   bytes: Uint8Array;
@@ -92,9 +103,47 @@ export default function Editor() {
   const pages = history[step] || [],
     s = pages[index],
     n = pages.length;
+  const [editingBar, Bar] = useState(true);
+  const [task, Task] = useState(0);
+  function taskKeys(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const els = Array.from(e.currentTarget.querySelectorAll("button"));
+    const next =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? els.length - 1
+          : (els.indexOf(e.target as HTMLButtonElement) +
+              (e.key === "ArrowRight" ? 1 : -1) +
+              els.length) %
+            els.length;
+    Task(next);
+    els[next].focus();
+  }
   const [panel, Panel] = useState(""),
     [initial, Init] = useState<File[]>([]);
+  const [commands, CommandsOpen] = useState(false),
+    [recent, Recent] = useState<string[]>([]),
+    [over, Over] = useState(false);
+  const picker = useRef<HTMLInputElement>(null),
+    swipe = useRef<{ x: number; y: number } | null>(null),
+    focus = useRef<HTMLElement | null>(null);
+  function track(name: string) {
+    Recent((old) => [name, ...old.filter((x) => x !== name)].slice(0, 5));
+  }
+  function palette() {
+    focus.current = document.activeElement as HTMLElement;
+    CommandsOpen(true);
+  }
+  function resume() {
+    CommandsOpen(false);
+    focus.current?.focus();
+  }
   function launch(v: string, files: File[] = []) {
+    track(v);
+    focus.current = document.activeElement as HTMLElement;
     objects.reset();
     Init(files);
     Panel(v);
@@ -265,8 +314,10 @@ export default function Editor() {
       H([data.pages]);
       S(0);
       go(0);
+      Bar(true);
       Z(100);
       T("Select");
+      return true;
     } catch (e) {
       if (id === seq.current) fail(e);
     } finally {
@@ -309,6 +360,11 @@ export default function Editor() {
         e.target instanceof HTMLInputElement
       )
         return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        palette();
+        return;
+      }
       if (file && (e.ctrlKey || e.metaKey) && e.key === "f") {
         e.preventDefault();
         launch("Search");
@@ -383,6 +439,8 @@ export default function Editor() {
         >
           <Preview
             doc={doc}
+            accessible={!thumb}
+            pageNumber={pages.indexOf(p) + 1}
             s={p}
             width={width}
             onError={() => E("Could not render page " + p.index)}
@@ -440,13 +498,92 @@ export default function Editor() {
       </div>
     );
   }
+  const actions: Action[] = [
+    { name: "Open PDF", hint: "Ctrl O", run: () => input.current?.click() },
+    { name: "New blank PDF", run: () => open() },
+    { name: "Camera", hint: "Scan photos", run: () => launch("Camera") },
+    { name: "Toggle theme", run: () => D(!dark) },
+    ...(file
+      ? [
+          ...[
+            "Search",
+            "OCR",
+            "Merge",
+            "Split",
+            "Organize",
+            "Convert",
+            "Compress",
+            "Scan",
+            "Filters",
+            "Protect",
+            "Export",
+          ].map((name, i) => ({
+            name,
+            run: () => launch(name),
+            hint: [
+              "Ctrl F",
+              "Recognize text",
+              "Combine files",
+              "Extract pages",
+              "Crop · resize · watermark",
+              "Change format",
+              "Reduce size",
+              "Straighten",
+              "Enhance",
+              "Password",
+              "Save as · print",
+            ][i],
+          })),
+          { name: "Rename document", run: rename },
+          { name: "Duplicate document", run: duplicateTab },
+          { name: "New document tab", run: () => changeTab() },
+          { name: "Download PDF", hint: "Ctrl S", run: () => download(false) },
+          { name: "Sign", run: objects.sign },
+          { name: "Text", run: () => T("Text") },
+          { name: "Image", run: () => photo.current?.click() },
+          { name: "Highlight", run: () => T("Highlight") },
+          {
+            name: "Properties and layers",
+            run: () => {
+              R(true);
+              if (innerWidth < 680) L(false);
+            },
+          },
+          {
+            name: "Fullscreen",
+            run: () =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : document.documentElement.requestFullscreen(),
+          },
+          ...(step
+            ? [{ name: "Undo", hint: "Ctrl Z", run: () => undo(-1) }]
+            : []),
+          ...(step < history.length - 1
+            ? [{ name: "Redo", hint: "Ctrl Y", run: () => undo(1) }]
+            : []),
+        ]
+      : [{ name: "Merge PDFs", run: () => picker.current?.click() }]),
+  ];
   const rotate = (a: number) => patch(rotateSheet(s, a));
   return (
     <main
-      className={dark ? "dark" : ""}
+      className={[
+        dark ? "dark" : "",
+        file ? "editing" : "landing",
+        over ? "dragging" : "",
+      ].join(" ")}
+      onDragEnter={(e) => {
+        if (!panel && e.dataTransfer.types.includes("Files")) Over(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) Over(false);
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        Over(false);
+        if (panel) return;
         const files = Array.from(e.dataTransfer.files);
         if (files.length) {
           if (file) launch("Merge", files);
@@ -488,52 +625,100 @@ export default function Editor() {
           }
         }}
       />
+      <input
+        type="file"
+        multiple
+        accept=".pdf"
+        hidden
+        ref={picker}
+        onChange={async (e) => {
+          const list = Array.from(e.target.files || []);
+          e.target.value = "";
+          if (list.length && (await open(list[0], list))) {
+            if (list.length > 1) Panel("Organize");
+            else Panel("Merge");
+          }
+        }}
+      />
+      {commands && (
+        <Commands
+          actions={actions.map((a) => ({
+            ...a,
+            run: () => {
+              track(a.name);
+              a.run();
+            },
+          }))}
+          recent={recent}
+          close={resume}
+        />
+      )}
+      {over && (
+        <div className="dropveil">
+          <UploadCloud />
+          {file ? "Drop to merge" : "Drop to open"}
+        </div>
+      )}
       <header>
-        <strong>
-          <Layers />
-          Folio
-        </strong>
+        <Brand />
         <i />
-        <FileText className="muted" />
         {file ? (
-          <button className="docname" title="Rename document" onClick={rename}>
-            <b className="truncate">{file.name}</b>
-          </button>
+          <>
+            <button
+              className="docname"
+              title="Rename document"
+              onClick={rename}
+            >
+              <FileText />
+              <b className="truncate">{file.name}</b>
+            </button>
+            <button
+              title="New document tab"
+              disabled={!!busy}
+              onClick={() => changeTab()}
+            >
+              <Plus />
+            </button>
+          </>
         ) : (
-          <b className="truncate">PDF Editor</b>
-        )}
-        {file && (
-          <button
-            title="New document tab"
-            disabled={!!busy}
-            onClick={() => changeTab()}
-          >
-            <Plus />
-          </button>
+          <span className="product">PDF Editor</span>
         )}
         <div className="grow" />
-        <button title="Camera" onClick={() => launch("Camera")}>
-          <Camera />
-          <span>Camera</span>
+        <button
+          className="launcher"
+          title="Find tools (Ctrl K)"
+          onClick={palette}
+        >
+          <Search />
+          <span>{file ? "Find tools" : "Quick actions"}</span>
+          <kbd>Ctrl K</kbd>
         </button>
         {btn("Toggle theme", dark ? Sun : Moon, () => D(!dark))}
-        <button
-          className="outlineBtn"
-          title="Open PDF"
-          onClick={() => input.current?.click()}
-        >
-          <FolderOpen />
-          <span>Open PDF</span>
-        </button>
-        <button
-          className="primary"
-          disabled={!s || !!busy}
-          title="Download PDF"
-          onClick={() => download(false)}
-        >
-          <Download />
-          <span>Download</span>
-        </button>
+        {file && (
+          <>
+            <button title="Camera" onClick={() => launch("Camera")}>
+              <Camera />
+              <span>Camera</span>
+            </button>
+            <button
+              className="outlineBtn"
+              title="Open PDF"
+              onClick={() => input.current?.click()}
+            >
+              <FolderOpen />
+              <span>Open PDF</span>
+            </button>
+            <button
+              className="primary"
+              disabled={!s || !!busy}
+              title="Download PDF"
+              onClick={() => download(false)}
+            >
+              <Download />
+              <span>Download</span>
+            </button>
+          </>
+        )}
       </header>
       {tabs.length > 0 && (
         <div className="tablist">
@@ -554,12 +739,21 @@ export default function Editor() {
         </div>
       )}
       {file && (
-        <div className="toolstrip">
-          <button onClick={() => launch("Search")}>
+        <div
+          className="toolstrip"
+          role="toolbar"
+          aria-label="Document tools"
+          onKeyDown={taskKeys}
+        >
+          <button
+            title="Find in document (Ctrl F)"
+            tabIndex={task === 0 ? 0 : -1}
+            onClick={() => launch("Search")}
+          >
             <Search />
             Search
           </button>
-          <button onClick={() => launch("OCR")}>
+          <button tabIndex={task === 1 ? 0 : -1} onClick={() => launch("OCR")}>
             <ScanText />
             OCR
           </button>
@@ -592,12 +786,21 @@ export default function Editor() {
             return (
               <button
                 key={v}
-                title={i === 1 ? "Signature" : undefined}
-                className={i === 0 ? "active" : ""}
+                title={
+                  i === 1
+                    ? "Signature"
+                    : i === 0
+                      ? "Toggle editing tools"
+                      : undefined
+                }
+                aria-expanded={i === 0 ? editingBar : undefined}
+                aria-controls={i === 0 ? "edit-tools" : undefined}
+                tabIndex={task === i + 2 ? 0 : -1}
+                className={i === 0 && editingBar ? "active" : ""}
                 onClick={() => {
                   if (i === 0) {
                     objects.reset();
-                    R(true);
+                    Bar(!editingBar);
                   } else if (i === 1) objects.sign();
                   else launch(v);
                 }}
@@ -611,7 +814,10 @@ export default function Editor() {
       )}
       {panel === "Camera" ? (
         <Capture
-          close={() => Panel("")}
+          close={() => {
+            Panel("");
+            focus.current?.focus();
+          }}
           submit={async (files) => {
             const data = await source(files);
             if (!file) {
@@ -638,7 +844,7 @@ export default function Editor() {
             }
           }}
         />
-      ) : file && ["Search", "OCR"].includes(panel) ? (
+      ) : file && ["Search", "OCR", "Bookmarks"].includes(panel) ? (
         <Library
           file={file}
           pages={pages}
@@ -646,7 +852,10 @@ export default function Editor() {
           go={go}
           change={change}
           start={panel}
-          close={() => Panel("")}
+          close={() => {
+            Panel("");
+            focus.current?.focus();
+          }}
         />
       ) : (
         file &&
@@ -660,6 +869,7 @@ export default function Editor() {
             initial={initial}
             close={() => {
               Panel("");
+              focus.current?.focus();
               Init([]);
             }}
             change={change}
@@ -669,7 +879,11 @@ export default function Editor() {
         )
       )}
       {file && (
-        <nav>
+        <nav
+          id="edit-tools"
+          aria-label="Editing tools"
+          style={editingBar ? undefined : { display: "none" }}
+        >
           {btn(
             "Toggle pages",
             PanelLeft,
@@ -755,7 +969,27 @@ export default function Editor() {
         {objects.dialog}
         {objects.floating}
         {file && left && (
-          <aside>
+          <aside aria-label="Document pages">
+            <div className="sideActions">
+              <button title="Find in document" onClick={() => launch("Search")}>
+                <Search />
+              </button>
+              <button
+                title="Bookmarks and outline"
+                onClick={() => launch("Bookmarks")}
+              >
+                <Bookmark />
+              </button>
+              <button
+                title="Layers and properties"
+                onClick={() => {
+                  R(true);
+                  if (innerWidth < 680) L(false);
+                }}
+              >
+                <Layers />
+              </button>
+            </div>
             <h2>
               Pages <small>{n}</small>
               <div className="grow" />
@@ -777,6 +1011,8 @@ export default function Editor() {
                       go(i);
                       if (innerWidth < 680) L(false);
                     }}
+                    aria-current={i === index ? "page" : undefined}
+                    aria-label={"Page " + (i + 1)}
                     className={i === index ? "chosen" : ""}
                   >
                     {sheet(p, 112, true)}
@@ -789,6 +1025,7 @@ export default function Editor() {
         )}
         <article
           ref={area}
+          aria-label="Document"
           style={{
             cursor:
               tool === "Hand"
@@ -796,9 +1033,18 @@ export default function Editor() {
                 : tool === "Select"
                   ? "default"
                   : "crosshair",
-            touchAction: "none",
+            touchAction: file ? "none" : "pan-y",
           }}
           onPointerDownCapture={(e) => {
+            swipe.current =
+              e.pointerType === "touch" &&
+              view === "Single" &&
+              zoom <= 100 &&
+              tool === "Select" &&
+              fingers.current.size === 0 &&
+              !(e.target as HTMLElement).closest("[data-id],.handle")
+                ? { x: e.clientX, y: e.clientY }
+                : null;
             if (e.pointerType === "touch") {
               const map = fingers.current;
               map.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -854,6 +1100,13 @@ export default function Editor() {
               e.currentTarget.scrollBy(-e.movementX, -e.movementY);
           }}
           onPointerUpCapture={(e) => {
+            if (swipe.current && file && innerWidth < 680) {
+              const dx = e.clientX - swipe.current.x,
+                dy = e.clientY - swipe.current.y;
+              if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 2)
+                go(Math.min(n - 1, Math.max(0, index + (dx < 0 ? 1 : -1))));
+            }
+            swipe.current = null;
             fingers.current.delete(e.pointerId);
           }}
           onPointerCancelCapture={(e) => {
@@ -862,28 +1115,12 @@ export default function Editor() {
         >
           {s && display()}
           {!file && (
-            <div className="flex flex-col items-center justify-center min-h-full gap-5 text-center">
-              <FileText
-                style={{ width: 52, height: 52, color: "var(--blue)" }}
-              />
-              <h1 className="text-2xl font-semibold">Drop a PDF here</h1>
-              <small>
-                Also accepts images and Office files. Office imports use the
-                local server and simplify layout.
-              </small>
-              <div className="flex flex-wrap justify-center gap-3">
-                <button
-                  className="primary"
-                  onClick={() => input.current?.click()}
-                >
-                  <FolderOpen />
-                  Open PDF
-                </button>
-                <button className="outlineBtn" onClick={() => open()}>
-                  <FilePlus2 />
-                  New blank PDF
-                </button>
-              </div>
+            <Home
+              open={() => input.current?.click()}
+              blank={() => open()}
+              camera={() => launch("Camera")}
+              combine={() => picker.current?.click()}
+            >
               {saved && (
                 <div className="flex flex-wrap justify-center">
                   <button onClick={restore}>Restore {saved.name}</button>
@@ -894,11 +1131,18 @@ export default function Editor() {
                   </button>
                 </div>
               )}
-            </div>
+            </Home>
           )}
         </article>
         {right && s && (
-          <aside className="tools">
+          <aside aria-label="Properties" className="tools">
+            <div className="panelHead">
+              <Settings2 />
+              {objects.heading}
+              <button title="Close properties" onClick={() => R(false)}>
+                ×
+              </button>
+            </div>
             <label className="auto">
               <input
                 type="checkbox"
@@ -965,7 +1209,7 @@ export default function Editor() {
               )}
               {btn(
                 "Move up",
-                ChevronLeft,
+                ArrowUp,
                 () => {
                   const a = pages.slice();
                   a.splice(index - 1, 0, ...a.splice(index, 1));
@@ -978,7 +1222,16 @@ export default function Editor() {
               {btn(
                 "Delete",
                 Trash2,
-                () => change(pages.filter((_, i) => i !== index)),
+                () => {
+                  if (
+                    confirm(
+                      "Delete page " +
+                        (index + 1) +
+                        "? You can undo this change.",
+                    )
+                  )
+                    change(pages.filter((_, i) => i !== index));
+                },
                 n === 1,
                 false,
                 true,
@@ -996,7 +1249,7 @@ export default function Editor() {
             </button>
             {[
               ["Pages", n],
-              ["Source pool", (file!.bytes.length / 1024).toFixed(1) + " KB"],
+              ["Source data", (file!.bytes.length / 1024).toFixed(1) + " KB"],
               [
                 "Page size",
                 ((s.rotation + s.angle) % 180
@@ -1026,9 +1279,14 @@ export default function Editor() {
       </section>
       {file && (
         <footer>
-          <div className="status">
+          <div className="status" aria-live="polite">
             <CheckCircle2 />
-            {busy || (auto ? "Autosave on" : "Processed locally")}
+            {busy ||
+              (auto
+                ? "Autosave on"
+                : step
+                  ? "Unsaved changes"
+                  : "Processed locally")}
           </div>
           {btn("Previous page", ChevronLeft, () => go(index - 1), !index)}
           <input
@@ -1051,11 +1309,11 @@ export default function Editor() {
           of {n}
           {btn("Next page", ChevronRight, () => go(index + 1), index >= n - 1)}
           <i />
-          {btn("Zoom out", Minus, () => Z(zoom - 25), zoom <= 25)}
+          {btn("Zoom out", Minus, () => Z(Math.max(25, zoom - 25)), zoom <= 25)}
           <button onClick={() => Z(100)} title="Reset zoom">
             {zoom}%
           </button>
-          {btn("Zoom in", Plus, () => Z(zoom + 25), zoom >= 300)}
+          {btn("Zoom in", Plus, () => Z(Math.min(300, zoom + 25)), zoom >= 300)}
           {btn("Fit width", Scan, () =>
             Z(
               Math.max(
@@ -1064,7 +1322,83 @@ export default function Editor() {
               ),
             ),
           )}
+          {btn("Fit page", Shrink, () => {
+            const aspect =
+              (s.rotation + s.angle) % 180
+                ? s.width / s.height
+                : s.height / s.width;
+            const maxH = (area.current?.clientHeight || 600) - 56;
+            const base = Math.min(
+              space - 32,
+              630,
+              view === "Facing" ? (space - 42) / 2 : Infinity,
+            );
+            const full = view === "Facing" ? (space - 42) / 2 : space - 32;
+            Z(
+              Math.max(
+                25,
+                Math.min(
+                  300,
+                  Math.floor((Math.min(full, maxH / aspect) * 100) / base),
+                ),
+              ),
+            );
+            area.current?.scrollTo(0, 0);
+            go(index);
+          })}
+          {!editingBar && (
+            <div className="historyButtons">
+              {btn("Undo action", Undo2, () => undo(-1), !step)}
+              {btn(
+                "Redo action",
+                Redo2,
+                () => undo(1),
+                step >= history.length - 1,
+              )}
+            </div>
+          )}
         </footer>
+      )}
+      {file && (
+        <div className="dock">
+          <button
+            onClick={() => {
+              L(!left);
+              R(false);
+            }}
+          >
+            <Grid2X2 />
+            Pages
+          </button>
+          <button
+            onClick={() => {
+              objects.reset();
+              R(false);
+              L(false);
+              T("Text");
+            }}
+          >
+            <Type />
+            Text
+          </button>
+          <button onClick={() => launch("Camera")}>
+            <Camera />
+            Capture
+          </button>
+          <button
+            onClick={() => {
+              R(!right);
+              L(false);
+            }}
+          >
+            <Settings2 />
+            Settings
+          </button>
+          <button onClick={palette}>
+            <Menu />
+            More
+          </button>
+        </div>
       )}
       {(error || busy || !["Select", "Hand"].includes(tool)) && (
         <button

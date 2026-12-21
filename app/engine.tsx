@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PDFDocument, degrees } from "pdf-lib";
 import { Mark, turn, dims, bounds } from "./art";
@@ -48,13 +48,65 @@ export function Preview({
   s,
   width,
   onError,
+  accessible = false,
+  pageNumber,
 }: {
+  accessible?: boolean;
+  pageNumber?: number;
   doc: PDFDocumentProxy;
   s: Sheet;
   width: number;
   onError: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [content, setContent] = useState<{
+    doc: PDFDocumentProxy;
+    index: number;
+    text: string;
+  }>();
+  useEffect(() => {
+    if (!accessible || s.ocr?.text || !ref.current) return;
+    let stopped = false;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        doc
+          .getPage(s.index)
+          .then((page) => page.getTextContent())
+          .then(({ items }) => {
+            const text = items
+              .map((item) =>
+                "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
+              )
+              .join("")
+              .trim();
+            if (!stopped)
+              setContent({
+                doc,
+                index: s.index,
+                text:
+                  text ||
+                  "No text detected. Use OCR to recognize scanned text.",
+              });
+          })
+          .catch(() => {
+            if (!stopped)
+              setContent({
+                doc,
+                index: s.index,
+                text: "Page text unavailable.",
+              });
+          });
+      },
+      { rootMargin: "300px" },
+    );
+    io.observe(ref.current);
+    return () => {
+      stopped = true;
+      io.disconnect();
+    };
+  }, [accessible, doc, s.index, s.ocr?.text]);
   useEffect(() => {
     let task: any,
       stop = false,
@@ -100,7 +152,34 @@ export function Preview({
       task?.cancel();
     };
   }, [doc, s.index, width]);
-  return <canvas ref={ref} className="block w-full h-full" />;
+  return (
+    <>
+      <canvas aria-hidden="true" ref={ref} className="block w-full h-full" />
+      {accessible && (
+        <div
+          className="sr-only"
+          role="group"
+          aria-label={pageNumber ? "Page " + pageNumber : "Page text"}
+        >
+          {s.ocr?.text ||
+            (content?.doc === doc && content.index === s.index
+              ? content.text
+              : "")}
+          {s.marks
+            .filter(
+              (m) =>
+                !m.hidden &&
+                m.opacity > 0 &&
+                m.value &&
+                !m.value.startsWith("data:image/"),
+            )
+            .map((m) => (
+              <div key={m.id}>{m.value}</div>
+            ))}
+        </div>
+      )}
+    </>
+  );
 }
 export async function save(bytes: Uint8Array, pages: Sheet[]) {
   const src = await PDFDocument.load(bytes),
