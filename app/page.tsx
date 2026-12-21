@@ -133,6 +133,12 @@ export default function Editor() {
   function track(name: string) {
     Recent((old) => [name, ...old.filter((x) => x !== name)].slice(0, 5));
   }
+  useEffect(() => {
+    if (!panel && !commands) {
+      focus.current?.focus();
+      focus.current = null;
+    }
+  }, [panel, commands]);
   function palette() {
     focus.current = document.activeElement as HTMLElement;
     CommandsOpen(true);

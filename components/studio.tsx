@@ -159,7 +159,12 @@ export function Home({
           <div className="subline">
             Open a document to edit, sign, or organize pages.
           </div>
-          <button title="Open PDF" className="primary browse" onClick={open}>
+          <button
+            title="Open PDF"
+            aria-label="Open PDF"
+            className="primary browse"
+            onClick={open}
+          >
             <FolderOpen />
             Open PDF<kbd>Ctrl O</kbd>
           </button>
@@ -177,6 +182,7 @@ export function Home({
             return (
               <button
                 key={i}
+                aria-label={String(label)}
                 className={"q" + i}
                 title={i === 1 ? "Camera" : String(label)}
                 onClick={fn as () => void}
