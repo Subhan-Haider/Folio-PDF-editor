@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Folio</title>
+  <defs>
+    <linearGradient id="violet" x2=".8" y2="1">
+      <stop stop-color="#8765ff"/>
+      <stop offset="1" stop-color="#5030d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#violet)"/>
+  <path fill="#c7baff" d="M15 23 27 12v33L15 55Z"/>
+  <path fill="#fff" d="M15 23v-4a7 7 0 0 1 7-7h31L42 23Zm0 17V29h29L33 40Z"/>
+</svg>
