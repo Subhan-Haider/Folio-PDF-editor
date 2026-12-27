@@ -1,6 +1,8 @@
 export const looks = [
   "Original",
   "Auto",
+  "Enhance",
+  "No shadow",
   "Natural",
   "Sharpen",
   "Vivid",
@@ -84,6 +86,7 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
   const detailRadius = Math.max(1, Math.round(radius / 10));
   const card = mode === "ID card";
   const paper = paperMap(gray, w, h, radius * 3);
+  const clamp = (a: number) => Math.min(1, Math.max(0, a));
   return (target: HTMLCanvasElement, look: Look, strength = 100) => {
     target.width = w;
     target.height = h;
@@ -113,6 +116,41 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
         const sharpen =
           Math.abs(edge) < 3 ? 0 : Math.max(-26, Math.min(12, edge * 0.65));
         const ink = Math.min(85, Math.max(0, local - v - 3));
+        if (
+          look === "Enhance" ||
+          look === "No shadow" ||
+          (look === "Auto" && mode !== "Receipt")
+        ) {
+          // Normalize light paper relative to its neighborhood. Protect color
+          // blocks, skin tones and dark photos from the paper white point.
+          const r = rgba[j],
+            g = rgba[j + 1],
+            b = rgba[j + 2];
+          const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+          const background = paper(x, y);
+          const neutral = clamp((78 - chroma) / 42);
+          const surface = clamp((background - 108) / 64) * neutral;
+          const enhance = look === "Enhance";
+          const shadows = look === "No shadow";
+          const weight = shadows ? 1 : enhance ? 0.98 : card ? 0.54 : 0.76;
+          const gain = Math.min(1.68, 252 / Math.max(1, background));
+          const correction = weight * (gain - 1) * (0.19 + 0.81 * surface);
+          const lit = v * (1 + correction);
+          // Boost strokes at two scales. Taper the response in deep shadows
+          // and avoid driving saturated graphics to pure black.
+          const detail = shadows ? 0 : enhance ? 1 : card ? 0.44 : 0.62;
+          const stroke =
+            Math.min(68, ink * 0.8) * (0.48 + 0.52 * neutral) * clamp(v / 86);
+          const level =
+            lit +
+            detail * (sharpen * 1.24 - stroke) +
+            (enhance ? 0.07 * (v - 128) + 6 : 0);
+          const desaturate = surface * clamp((lit - 153) / 80) * weight;
+          const saturation = (1 - desaturate * 0.96) * (enhance ? 1.08 : 1);
+          for (let c = 0; c < 3; c++)
+            out[j + c] = level + (rgba[j + c] - v) * saturation;
+          continue;
+        }
         // Limit the gain in dark photo regions. Preserve the tint of security
         // printing on cards while removing more of the paper cast on receipts.
         const lift =
@@ -133,12 +171,9 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
         } else if (look === "Grayscale") {
           light += lift * 0.45 - ink * 0.38;
           saturation = 0;
-        } else if (mode === "Receipt") {
+        } else {
           light += lift - ink * 0.95;
           saturation = 0;
-        } else {
-          light += lift * (card ? 0.28 : 0.62) - ink * (card ? 0.42 : 0.58);
-          saturation = card ? 0.94 : 1;
         }
         for (let c = 0; c < 3; c++)
           out[j + c] = light + (rgba[j + c] - v) * saturation;

@@ -156,6 +156,8 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const [compareOriginal, compare] = useState(false);
+  useEffect(() => compare(false), [index, shot, live]);
   const [corner, focusCorner] = useState<number | null>(null);
   const lens = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -209,7 +211,58 @@ export function Capture({
   }>();
   function captureFrame(points?: Point[]) {
     if (!stream.current || !video.current || busy || shots.length >= 12) return;
-    run("Capturing…", async () => add([take(video.current!, points)]));
+    const id = request.current;
+    const feed = video.current,
+      track = stream.current.getVideoTracks()[0];
+    run("Capturing…", async () => {
+      // Preserve the shutter frame if a device changes framing for stills.
+      let captured = take(feed, points);
+      if (
+        typeof ImageCapture !== "undefined" &&
+        track.getSettings().deviceId &&
+        Math.max(feed.videoWidth, feed.videoHeight) < 2400
+      ) {
+        let timer: number | undefined;
+        try {
+          const photo = await Promise.race([
+            new ImageCapture(track).takePhoto(),
+            new Promise<null>((resolve) => {
+              timer = window.setTimeout(() => resolve(null), 2400);
+            }),
+          ]);
+          if (photo && request.current === id) {
+            const bitmap = await createImageBitmap(photo);
+            try {
+              if (
+                bitmap.width * bitmap.height >
+                feed.videoWidth * feed.videoHeight * 1.1
+              ) {
+                const still = take(bitmap);
+                if (
+                  !still.missed &&
+                  (captured.missed ||
+                    still.points.every(
+                      (p, i) =>
+                        Math.hypot(
+                          p.x - captured.points[i].x,
+                          p.y - captured.points[i].y,
+                        ) < 0.055,
+                    ))
+                )
+                  captured = still;
+              }
+            } finally {
+              bitmap.close();
+            }
+          }
+        } catch {
+          // The camera may support video only.
+        } finally {
+          window.clearTimeout(timer);
+        }
+      }
+      if (id === request.current) add([captured]);
+    });
   }
   const snapStable = useEffectEvent((points: Point[]) => captureFrame(points));
   useEffect(() => {
@@ -351,7 +404,8 @@ export function Capture({
   }, [shot?.image, shot?.points, shot?.mode, live, connecting, corner]);
   useEffect(() => {
     if (!shot || live || connecting) return;
-    quickRender.current?.(preview.current!, shot.filter, shot.strength);
+    const look = compareOriginal ? "Original" : shot.filter;
+    quickRender.current?.(preview.current!, look, shot.strength);
     if (
       corner === null &&
       Math.max(shot.image.width, shot.image.height) > 540
@@ -360,14 +414,14 @@ export function Capture({
         () =>
           scanFilter(correct(shot, 2400), shot.mode)(
             preview.current!,
-            shot.filter,
+            look,
             shot.strength,
           ),
         180,
       );
       return () => clearTimeout(timer);
     }
-  }, [shot, live, connecting, corner]);
+  }, [shot, live, connecting, corner, compareOriginal]);
   function change(p: Partial<Shot>) {
     set(shots.map((s, i) => (i === index ? { ...s, ...p } : s)));
   }
@@ -399,6 +453,7 @@ export function Capture({
             ? { deviceId: { exact: camera } }
             : { facingMode: { ideal: "environment" } }),
           width: { ideal: 2400 },
+          height: { ideal: 1800 },
         },
       })
       .then(async (s) => {
@@ -587,7 +642,15 @@ export function Capture({
                   {outline
                     ? automatic
                       ? "Hold steady"
-                      : "Edges detected"
+                      : Math.hypot(
+                            (outline.points[2].x - outline.points[0].x) *
+                              outline.w,
+                            (outline.points[2].y - outline.points[0].y) *
+                              outline.h,
+                          ) <
+                          Math.min(900, Math.hypot(outline.w, outline.h) * 0.55)
+                        ? "Move closer for finer text"
+                        : "Edges detected"
                     : "Finding edges…"}
                 </span>
                 <button
@@ -834,15 +897,27 @@ export function Capture({
                 <div className="panelHeading">
                   <Eye />
                   Preview
+                  {shot.filter !== "Original" && (
+                    <button
+                      className="scanCompare"
+                      aria-label="Compare original"
+                      aria-pressed={compareOriginal}
+                      onClick={() => compare(!compareOriginal)}
+                    >
+                      {compareOriginal ? "Show filter" : "Compare"}
+                    </button>
+                  )}
                   <span>
-                    {shot.mode === "Book spread"
-                      ? "Two pages · "
-                      : shot.mode === "ID card"
-                        ? "Card ratio · "
-                        : shot.mode === "Receipt" && shot.filter === "Auto"
-                          ? "Grayscale · "
-                          : ""}
-                    {shot.filter}
+                    {compareOriginal
+                      ? ""
+                      : shot.mode === "Book spread"
+                        ? "Two pages · "
+                        : shot.mode === "ID card"
+                          ? "Card ratio · "
+                          : shot.mode === "Receipt" && shot.filter === "Auto"
+                            ? "Grayscale · "
+                            : ""}
+                    {compareOriginal ? "Unfiltered" : shot.filter}
                   </span>
                 </div>
                 <div className="scanSurface">

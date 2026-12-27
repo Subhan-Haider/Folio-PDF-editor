@@ -17,6 +17,20 @@ try {
       c.height = 480;
       const ctx = c.getContext("2d");
       const stream = c.captureStream(20);
+      if (window.useStill) {
+        stream.getVideoTracks()[0].getSettings = () => ({
+          deviceId: "simulated-camera",
+        });
+        window.ImageCapture = class {
+          async takePhoto() {
+            const still = document.createElement("canvas");
+            still.width = 1280;
+            still.height = 960;
+            still.getContext("2d").drawImage(c, 0, 0, 1280, 960);
+            return new Promise((resolve) => still.toBlob(resolve));
+          }
+        };
+      }
       const timer = setInterval(() => {
         if (!stream.active) {
           clearInterval(timer);
@@ -82,7 +96,10 @@ try {
       2,
   );
   await page.setViewportSize({ width: 390, height: 840 });
-  await page.evaluate(() => (window.blank = true));
+  await page.evaluate(() => {
+    window.blank = true;
+    window.useStill = true;
+  });
   await click("Start camera");
   await dialog.getByLabel("Auto capture when steady").check();
   await page.waitForTimeout(1600);
@@ -96,6 +113,9 @@ try {
   assert.ok(await poly.isVisible());
   await page.evaluate(() => (window.moving = false));
   await dialog.getByText("Photo 2").waitFor();
+  await page.waitForFunction(
+    () => document.querySelector(".capPhoto canvas")?.width === 1280,
+  );
   assert.equal(await selected(), "Auto");
   await click("Photo 1");
   assert.equal(await selected(), "Grayscale");

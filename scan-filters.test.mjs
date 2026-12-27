@@ -56,6 +56,8 @@ try {
     "Vivid",
     "Natural",
     "Sharpen",
+    "No shadow",
+    "Enhance",
   ]) {
     await click(look);
     await page.waitForFunction(
@@ -77,6 +79,20 @@ try {
     scores[look] = values;
   }
   console.log(scores);
+  const enhanced = await preview.evaluate((c) => c.toDataURL());
+  await click("Compare original");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Corrected preview"]').width === 800,
+  );
+  const compared = await preview.evaluate((c) => c.toDataURL());
+  assert.notEqual(compared, enhanced);
+  await click("Compare original");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Corrected preview"]').width === 800,
+  );
+  assert.equal(await preview.evaluate((c) => c.toDataURL()), enhanced);
   await dialog.getByLabel("Filter strength").fill("50");
   await page.waitForFunction(
     () =>
@@ -88,12 +104,23 @@ try {
       document.querySelector('[aria-label="Corrected preview"]').width === 800,
   );
   const zero = await preview.evaluate((c) => c.toDataURL());
+  assert.equal(compared, zero);
   await click("Original");
   await page.waitForFunction(
     () =>
       document.querySelector('[aria-label="Corrected preview"]').width === 800,
   );
   assert.equal(await preview.evaluate((c) => c.toDataURL()), zero);
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "second.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    });
+  await dialog.getByText("Photo 2").waitFor();
+  await click("Full image");
+  await click("Enhance");
   await click("Add scans");
   await dialog.waitFor({ state: "detached" });
   const [download] = await Promise.all([
@@ -114,7 +141,22 @@ try {
     .raw()
     .toBuffer();
   assert.ok(inflateSync(image.contents).equals(original));
-  for (const look of ["Auto", "Whiten", "Black & white"]) {
+  const jpeg = pdf.context
+    .enumerateIndirectObjects()
+    .map(([, o]) => o)
+    .find(
+      (o) =>
+        o instanceof PDFRawStream &&
+        o.contents[0] === 255 &&
+        o.contents[1] === 216,
+    );
+  const pixels = await sharp(jpeg.contents).greyscale().raw().toBuffer();
+  for (let i = 0; i < 110; i++) {
+    const bar = 155 * 800 + 60 + i * 6;
+    assert.ok(pixels[bar + 5] - pixels[bar + 1] > 80);
+  }
+  assert.ok(pixels[280 * 800 + 100] - pixels[301 * 800 + 100] > 50);
+  for (const look of ["Auto", "Whiten", "Black & white", "Enhance"]) {
     for (const i of [0, 1])
       assert.ok(scores[look][i] > scores.Original[i], look);
     assert.ok(scores[look][2] > 90, look);
@@ -123,6 +165,7 @@ try {
     scores.Whiten[4] - scores.Whiten[3] <
       scores.Original[4] - scores.Original[3],
   );
+  assert.ok(Math.abs(scores["No shadow"][4] - scores["No shadow"][3]) < 15);
 } finally {
   await browser.close();
 }

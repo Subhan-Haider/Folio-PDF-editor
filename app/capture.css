@@ -497,10 +497,20 @@ main dialog.capture {
   color: var(--blue);
   font-variant-numeric: tabular-nums;
 }
+.capture .scanCompare {
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--desk);
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.capture .scanCompare[aria-pressed="true"] {
+  background: var(--active);
+}
 .scanLooks {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
   margin-bottom: 16px;
 }
 .capture .scanLooks button {
@@ -512,7 +522,7 @@ main dialog.capture {
   border: 1px solid var(--line);
   border-radius: 11px;
   gap: 7px;
-  font-size: 12px;
+  font-size: 11px;
 }
 .scanLooks img {
   width: 100%;
@@ -566,6 +576,11 @@ main dialog.capture {
     gap: 6px;
   }
 }
+@media (min-width: 661px) and (max-width: 890px) {
+  .capture .scanLooks {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 @media (max-width: 660px) {
   .capture[data-review="true"] .sourceControls label {
     order: 1;
@@ -593,10 +608,16 @@ main dialog.capture {
     font-size: 13px;
   }
   .scanLooks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 86px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 5px;
     gap: 5px;
   }
   .capture .scanLooks button {
+    scroll-snap-align: start;
     font-size: 11px;
   }
   .capture .reviewActions {
