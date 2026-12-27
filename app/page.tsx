@@ -44,6 +44,8 @@ import { Workbench } from "./workbench";
 import { join, source, openSource, accept, type DynamicForm } from "./pipeline";
 import { FormViewer } from "./form-viewer";
 import { PanelDivider } from "./panel-divider";
+import { FontDetector } from "./font-detector";
+import { ScanText as FontScan } from "lucide-react";
 import { Sort } from "./sort";
 import {
   Camera,
@@ -548,6 +550,9 @@ export default function Editor() {
           />
         </div>
         {objects.layer(p, thumb || reading, w)}
+        {!thumb && !reading && tool === "Font detector" && (
+          <FontDetector doc={doc} sheet={p} done={() => T("Select")} />
+        )}
       </div>
     );
   }
@@ -568,6 +573,7 @@ export default function Editor() {
           [
             "Select",
             "Hand",
+            "Font detector",
             "Text",
             "Highlight",
             "Image",
@@ -1063,6 +1069,7 @@ export default function Editor() {
               <i />
               {objects.controls}
               {btn("Text", Type, () => T("Text"), false, tool === "Text", true)}
+              {btn("Font detector", FontScan, () => T(tool === "Font detector" ? "Select" : "Font detector"), false, tool === "Font detector", true)}
               {btn(
                 "Highlight",
                 Highlighter,
