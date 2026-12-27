@@ -71,6 +71,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import "./studio.css";
+import { Ribbon } from "../components/ribbon";
 import {
   Properties,
   MetadataSettings,
@@ -124,7 +125,7 @@ export default function Editor() {
         ? 0
         : e.key === "End"
           ? els.length - 1
-          : (els.indexOf(e.target as HTMLButtonElement) +
+          : (els.findIndex((button) => button === e.nativeEvent.target) +
               (e.key === "ArrowRight" ? 1 : -1) +
               els.length) %
             els.length;
@@ -504,6 +505,19 @@ export default function Editor() {
         title={label}
         aria-label={label}
         disabled={disabled}
+        aria-pressed={
+          [
+            "Select",
+            "Hand",
+            "Text",
+            "Highlight",
+            "Image",
+            "Toggle pages",
+            "Toggle page tools",
+          ].includes(label)
+            ? active
+            : undefined
+        }
         className={active ? "active" : ""}
         onClick={fn}
       >
@@ -782,80 +796,89 @@ export default function Editor() {
         </div>
       )}
       {file && (
-        <div
-          className="toolstrip"
-          role="toolbar"
-          aria-label="Document tools"
-          onKeyDown={taskKeys}
-        >
-          <button
-            title="Find in document (Ctrl F)"
-            tabIndex={task === 0 ? 0 : -1}
-            onClick={() => launch("Search")}
+        <Ribbon label="document tools">
+          <div
+            data-scroll=""
+            className="toolstrip"
+            role="toolbar"
+            aria-label="Document tools"
+            onKeyDown={taskKeys}
+            onFocus={(e) => {
+              const i = Array.from(
+                e.currentTarget.querySelectorAll("button"),
+              ).findIndex((button) => button === e.nativeEvent.target);
+              if (i >= 0) Task(i);
+            }}
           >
-            <Search />
-            Search
-          </button>
-          <button tabIndex={task === 1 ? 0 : -1} onClick={() => launch("OCR")}>
-            <ScanText />
-            OCR
-          </button>
-          {[
-            "Edit",
-            "Sign",
-            "Merge",
-            "Split",
-            "Organize",
-            "Crop",
-            "Convert",
-            "Compress",
-            "Scan",
-            "Filters",
-            "Protect",
-            "Export",
-          ].map((v, i) => {
-            const Icon = [
-              Pencil,
-              PenTool,
-              Combine,
-              Scissors,
-              LayoutGrid,
-              Crop,
-              Repeat2,
-              Minimize2,
-              ScanLine,
-              SlidersHorizontal,
-              Shield,
-              FileDown,
-            ][i];
-            return (
-              <button
-                key={v}
-                title={
-                  i === 1
-                    ? "Signature"
-                    : i === 0
-                      ? "Toggle editing tools"
-                      : undefined
-                }
-                aria-expanded={i === 0 ? editingBar : undefined}
-                aria-controls={i === 0 ? "edit-tools" : undefined}
-                tabIndex={task === i + 2 ? 0 : -1}
-                className={i === 0 && editingBar ? "active" : ""}
-                onClick={() => {
-                  if (i === 0) {
-                    objects.reset();
-                    Bar(!editingBar);
-                  } else if (i === 1) objects.sign();
-                  else launch(v);
-                }}
-              >
-                <Icon />
-                {v}
-              </button>
-            );
-          })}
-        </div>
+            <button
+              title="Find in document (Ctrl F)"
+              tabIndex={task === 0 ? 0 : -1}
+              onClick={() => launch("Search")}
+            >
+              <Search />
+              Search
+            </button>
+            <button
+              tabIndex={task === 1 ? 0 : -1}
+              onClick={() => launch("OCR")}
+            >
+              <ScanText />
+              OCR
+            </button>
+            {[
+              "Edit",
+              "Sign",
+              "Merge",
+              "Split",
+              "Organize",
+              "Crop",
+              "Convert",
+              "Compress",
+              "Scan",
+              "Filters",
+              "Protect",
+              "Export",
+            ].map((v, i) => {
+              const Icon = [
+                Pencil,
+                PenTool,
+                Combine,
+                Scissors,
+                LayoutGrid,
+                Crop,
+                Repeat2,
+                Minimize2,
+                ScanLine,
+                SlidersHorizontal,
+                Shield,
+                FileDown,
+              ][i];
+              return (
+                <button
+                  key={v}
+                  data-tool={v}
+                  title={
+                    i === 1 ? "Signature" : i === 0 ? "Toggle editing tools" : v
+                  }
+                  aria-expanded={i === 0 ? editingBar : undefined}
+                  aria-controls={i === 0 ? "edit-tools" : undefined}
+                  tabIndex={task === i + 2 ? 0 : -1}
+                  className={i === 0 && editingBar ? "active" : ""}
+                  onClick={() => {
+                    if (i === 0) {
+                      objects.reset();
+                      Bar(!editingBar);
+                    } else if (i === 1) objects.sign();
+                    else launch(v);
+                  }}
+                >
+                  <Icon />
+                  {v}
+                </button>
+              );
+            })}
+          </div>
+        </Ribbon>
       )}
       {panel === "Camera" ? (
         <Capture
@@ -924,91 +947,98 @@ export default function Editor() {
         )
       )}
       {file && (
-        <nav
-          id="edit-tools"
-          aria-label="Editing tools"
-          style={editingBar ? undefined : { display: "none" }}
-        >
-          {btn(
-            "Toggle pages",
-            PanelLeft,
-            () => {
-              L(!left);
-              if (innerWidth < 680) R(false);
-            },
-            false,
-            left,
-          )}
-          <i />
-          {btn("Undo", Undo2, () => undo(-1), !step)}
-          {btn("Redo", Redo2, () => undo(1), step >= history.length - 1)}
-          <i />
-          {btn(
-            "Select",
-            MousePointer2,
-            () => T("Select"),
-            false,
-            tool === "Select",
-            true,
-          )}
-          {btn("Hand", Hand, () => T("Hand"), false, tool === "Hand")}
-          <i />
-          {objects.controls}
-          {btn("Text", Type, () => T("Text"), false, tool === "Text", true)}
-          {btn(
-            "Highlight",
-            Highlighter,
-            () => T("Highlight"),
-            false,
-            tool === "Highlight",
-            true,
-          )}
-          {btn(
-            "Image",
-            ImagePlus,
-            () => photo.current?.click(),
-            false,
-            tool === "Image",
-            true,
-          )}
-          <div className="grow" />
-          <label className="insert">
-            <BookOpen />
-            <span>{view}</span>
-            <select
-              aria-label="View mode"
-              value={view}
-              onChange={(e) => {
-                View(e.target.value);
-                if (e.target.value === "Continuous")
-                  requestAnimationFrame(() =>
-                    area.current
-                      ?.querySelectorAll(".spreadPage")
-                      [index]?.scrollIntoView({ block: "start" }),
-                  );
-              }}
-            >
-              {["Single", "Continuous", "Facing"].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          {btn("Fullscreen", Maximize, () =>
-            document.fullscreenElement
-              ? document.exitFullscreen()
-              : document.documentElement.requestFullscreen(),
-          )}
-          {btn(
-            "Toggle page tools",
-            PanelRight,
-            () => {
-              R(!right);
-              if (innerWidth < 680) L(false);
-            },
-            false,
-            right,
-          )}
-        </nav>
+        <Ribbon label="editing tools">
+          <nav
+            data-scroll=""
+            id="edit-tools"
+            aria-label="Editing tools"
+            style={editingBar ? undefined : { display: "none" }}
+          >
+            <div className="historyGroup">
+              {btn(
+                "Toggle pages",
+                PanelLeft,
+                () => {
+                  L(!left);
+                  if (innerWidth < 680) R(false);
+                },
+                false,
+                left,
+              )}
+              <i />
+              {btn("Undo", Undo2, () => undo(-1), !step)}
+              {btn("Redo", Redo2, () => undo(1), step >= history.length - 1)}
+            </div>
+            <div className="editGroup">
+              {btn(
+                "Select",
+                MousePointer2,
+                () => T("Select"),
+                false,
+                tool === "Select",
+                true,
+              )}
+              {btn("Hand", Hand, () => T("Hand"), false, tool === "Hand")}
+              <i />
+              {objects.controls}
+              {btn("Text", Type, () => T("Text"), false, tool === "Text", true)}
+              {btn(
+                "Highlight",
+                Highlighter,
+                () => T("Highlight"),
+                false,
+                tool === "Highlight",
+                true,
+              )}
+              {btn(
+                "Image",
+                ImagePlus,
+                () => photo.current?.click(),
+                false,
+                tool === "Image",
+                true,
+              )}
+            </div>
+            <div className="viewGroup">
+              <label className="insert">
+                <BookOpen />
+                <span>{view}</span>
+                <select
+                  aria-label="View mode"
+                  value={view}
+                  onChange={(e) => {
+                    View(e.target.value);
+                    if (e.target.value === "Continuous")
+                      requestAnimationFrame(() =>
+                        area.current
+                          ?.querySelectorAll(".spreadPage")
+                          [index]?.scrollIntoView({ block: "start" }),
+                      );
+                  }}
+                >
+                  {["Single", "Continuous", "Facing"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              {btn("Fullscreen", Maximize, () =>
+                document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen(),
+              )}
+              {btn(
+                "Toggle page tools",
+                PanelRight,
+                () => {
+                  R(!right);
+                  if (innerWidth < 680) L(false);
+                },
+                false,
+                right,
+              )}
+            </div>
+          </nav>
+        </Ribbon>
       )}
       <section>
         {objects.dialog}

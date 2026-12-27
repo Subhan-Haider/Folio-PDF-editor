@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BoxSelect,
   Scissors,
   PenTool,
   CopyPlus,
@@ -573,11 +574,11 @@ export function useObjects({
       </label>
       <button
         title="Multi-select"
+        aria-pressed={multi}
         className={multi ? "active" : ""}
         onClick={() => Multi(!multi)}
       >
-        <MousePointer2 />
-        Multi
+        <BoxSelect /> Multi
       </button>
       {action("Paste", Clipboard, () => paste(), !clip.length)}
     </>
