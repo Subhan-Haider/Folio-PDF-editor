@@ -57,6 +57,14 @@ Next.js App Router, React, Tailwind and Lucide provide the workspace. app/page.t
 Playwright tests cover basic document workflows, exported signature placement on cropped and rotated pages, history, grouping, layers, clipboard, forms, autosave, emulated mobile touch and insertion. Tests use Microsoft Edge and port 3111. Run on physical devices for stylus and browser-specific behavior.
 
 
+## Phones and tablets
+
+Tap the book button beside the zoom controls for **Reading mode**. Tap the pencil to return to editing. In Single view at 100% zoom or less, swipe sideways to turn pages. Pinch over the text you want to enlarge, then drag to pan.
+
+On a phone in portrait, the bottom bar opens **Pages**, **Text**, **Capture**, **Properties** and **Tools**. Select an object to see its actions, swipe the action bar for more, or adjust opacity in **Properties**. In landscape, use the panel buttons in the editing toolbar.
+
+In the phone scanner, switch to **Crop** to adjust the four corners. Tap **Preview** to return to **Filters**, then **Add scans** to insert the reviewed batch.
+
 ## Page and file tools
 
 - Open or drop one or more PDFs, JPGs, PNGs, DOCX, XLSX or PPTX files. Dropping files over an open document starts Merge. The Open button replaces the session.

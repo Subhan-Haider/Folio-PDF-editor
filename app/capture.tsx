@@ -176,6 +176,7 @@ export function Capture({
   const shot = shots[index];
   const geometry = shot && cropGeometry(shot, maxSide);
   const [compareOriginal, compare] = useState(false);
+  const [cropping, setCropping] = useState(false);
   useEffect(() => compare(false), [index, shot, live]);
   const [corner, focusCorner] = useState<number | null>(null);
   const lens = useRef<HTMLCanvasElement>(null);
@@ -565,6 +566,7 @@ export function Capture({
   }
   function add(batch: Shot[]) {
     stop();
+    setCropping(false);
     go(shots.length);
     set([...shots, ...batch]);
   }
@@ -629,6 +631,7 @@ export function Capture({
       aria-label="Scan pages"
       className="capture"
       data-review={reviewing}
+      data-cropping={cropping}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
@@ -636,456 +639,502 @@ export function Capture({
       }}
     >
       <fieldset disabled={!!busy}>
-        <div className="capRow capTitle">
-          <h2>
-            <ScanLine />
-            {reviewing ? "Review scans" : "Scan pages"}
-          </h2>
-          <span>{shots.length} / 12 photos</span>
-          <button
-            style={{ marginLeft: "auto" }}
-            aria-label="Close scanner"
-            onClick={close}
-          >
-            <X />
-          </button>
-        </div>
-        <div className="scanSources" data-review={reviewing}>
-          <div className="viewfinder" hidden={!!shot && !live && !connecting}>
-            <video hidden={!live} ref={video} muted playsInline />
-            {!live && (
-              <div className="cameraHint" role="status">
-                <Camera />
-                <b>{connecting ? "Connecting…" : "Camera preview"}</b>
-                <span>
-                  {connecting ? "Allow camera access if prompted." : hint}
-                </span>
-              </div>
-            )}
-            {live && (
-              <>
-                {outline && (
-                  <svg
-                    className="liveEdges"
-                    aria-hidden="true"
-                    viewBox={`0 0 ${outline.w} ${outline.h}`}
-                    preserveAspectRatio="xMidYMid meet"
-                  >
-                    <polygon
-                      points={outline.points
-                        .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
-                        .join(" ")}
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    {outline.points.map((p, i) => (
-                      <circle
-                        key={i}
-                        cx={p.x * outline.w}
-                        cy={p.y * outline.h}
-                        r={Math.max(outline.w, outline.h) * 0.009}
+        <div className="scanBody">
+          <div className="capRow capTitle">
+            <h2>
+              <ScanLine />
+              {reviewing ? "Review scans" : "Scan pages"}
+            </h2>
+            <span>{shots.length} / 12 photos</span>
+            <button
+              style={{ marginLeft: "auto" }}
+              aria-label="Close scanner"
+              onClick={close}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="scanSources" data-review={reviewing}>
+            <div className="viewfinder" hidden={!!shot && !live && !connecting}>
+              <video hidden={!live} ref={video} muted playsInline />
+              {!live && (
+                <div className="cameraHint" role="status">
+                  <Camera />
+                  <b>{connecting ? "Connecting…" : "Camera preview"}</b>
+                  <span>
+                    {connecting ? "Allow camera access if prompted." : hint}
+                  </span>
+                </div>
+              )}
+              {live && (
+                <>
+                  {outline && (
+                    <svg
+                      className="liveEdges"
+                      aria-hidden="true"
+                      viewBox={`0 0 ${outline.w} ${outline.h}`}
+                      preserveAspectRatio="xMidYMid meet"
+                    >
+                      <polygon
+                        points={outline.points
+                          .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
+                          .join(" ")}
                         vectorEffect="non-scaling-stroke"
                       />
-                    ))}
-                  </svg>
-                )}
-                <span className="liveBadge" role="status">
-                  {outline
-                    ? automatic
-                      ? "Hold steady"
-                      : Math.hypot(
-                            (outline.points[2].x - outline.points[0].x) *
-                              outline.w,
-                            (outline.points[2].y - outline.points[0].y) *
-                              outline.h,
-                          ) <
-                          Math.min(900, Math.hypot(outline.w, outline.h) * 0.55)
-                        ? "Move closer for finer text"
-                        : "Edges detected"
-                    : "Finding edges…"}
-                </span>
+                      {outline.points.map((p, i) => (
+                        <circle
+                          key={i}
+                          cx={p.x * outline.w}
+                          cy={p.y * outline.h}
+                          r={Math.max(outline.w, outline.h) * 0.009}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                    </svg>
+                  )}
+                  <span className="liveBadge" role="status">
+                    {outline
+                      ? automatic
+                        ? "Hold steady"
+                        : Math.hypot(
+                              (outline.points[2].x - outline.points[0].x) *
+                                outline.w,
+                              (outline.points[2].y - outline.points[0].y) *
+                                outline.h,
+                            ) <
+                            Math.min(
+                              900,
+                              Math.hypot(outline.w, outline.h) * 0.55,
+                            )
+                          ? "Move closer for finer text"
+                          : "Edges detected"
+                      : "Finding edges…"}
+                  </span>
+                  <button
+                    className="shutter"
+                    aria-label="Take picture"
+                    onClick={() => captureFrame(outline?.points)}
+                    style={{
+                      background: `conic-gradient(#38ebaf ${(outline?.progress ?? 0) * 360}deg,#ffffff73 0deg)`,
+                    }}
+                  >
+                    <Camera />
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="sourceControls">
+              {live && devices.length > 1 && (
+                <select
+                  aria-label="Camera device"
+                  value={device}
+                  onChange={(e) => start(e.target.value)}
+                >
+                  {devices.map((d, i) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {d.label || "Camera " + (i + 1)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                className={reviewing ? "outlineBtn" : "primary"}
+                aria-label={live ? "Capture" : "Start camera"}
+                onClick={() => (live ? captureFrame(outline?.points) : start())}
+                disabled={shots.length >= 12 || connecting}
+              >
+                <Camera />
+                <span>{live ? "Capture" : "Start camera"}</span>
+              </button>
+              {live && (
+                <label className="autoSnap">
+                  <input
+                    type="checkbox"
+                    checked={automatic}
+                    onChange={(e) => setAutomatic(e.target.checked)}
+                  />
+                  Auto capture when steady
+                </label>
+              )}
+              {(live || connecting) && (
                 <button
-                  className="shutter"
-                  aria-label="Take picture"
-                  onClick={() => captureFrame(outline?.points)}
-                  style={{
-                    background: `conic-gradient(#38ebaf ${(outline?.progress ?? 0) * 360}deg,#ffffff73 0deg)`,
+                  onClick={() => {
+                    stop();
+                    notify("Start your camera to resume the preview.");
                   }}
                 >
-                  <Camera />
+                  <CameraOff />
+                  Stop camera
                 </button>
-              </>
-            )}
-          </div>
-          <div className="sourceControls">
-            {live && devices.length > 1 && (
-              <select
-                aria-label="Camera device"
-                value={device}
-                onChange={(e) => start(e.target.value)}
-              >
-                {devices.map((d, i) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {d.label || "Camera " + (i + 1)}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button
-              className={reviewing ? "outlineBtn" : "primary"}
-              onClick={() => (live ? captureFrame(outline?.points) : start())}
-              disabled={shots.length >= 12 || connecting}
-            >
-              <Camera />
-              {live ? "Capture" : "Start camera"}
-            </button>
-            {live && (
-              <label className="autoSnap">
-                <input
-                  type="checkbox"
-                  checked={automatic}
-                  onChange={(e) => setAutomatic(e.target.checked)}
-                />
-                Auto capture when steady
-              </label>
-            )}
-            {(live || connecting) && (
+              )}
               <button
+                className="gallery"
+                aria-label="Choose from gallery"
+                disabled={shots.length >= 12}
                 onClick={() => {
                   stop();
                   notify("Start your camera to resume the preview.");
+                  input.current?.click();
                 }}
               >
-                <CameraOff />
-                Stop camera
+                <ImagePlus />
+                <span>Choose from gallery</span>
               </button>
-            )}
-            <button
-              className="gallery"
-              disabled={shots.length >= 12}
-              onClick={() => {
-                stop();
-                notify("Start your camera to resume the preview.");
-                input.current?.click();
-              }}
-            >
-              <ImagePlus />
-              Choose from gallery
-            </button>
-            <input
-              type="file"
-              hidden
-              multiple
-              accept="image/png,image/jpeg,image/webp"
-              ref={input}
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                e.target.value = "";
-                if (files.length)
-                  run("Reading photos…", async () => {
-                    if (files.length + shots.length > 12)
-                      throw Error("Import up to 12 photos per batch.");
-                    const batch: Shot[] = [];
-                    for (const f of files) {
-                      if (f.size > 30000000)
-                        throw Error("Choose images under 30 MB.");
-                      const img = await createImageBitmap(f);
-                      try {
-                        batch.push(take(img));
-                      } finally {
-                        img.close();
-                      }
-                    }
-                    add(batch);
-                  });
-              }}
-            />
-            <label>
-              Scan mode
-              <select
-                aria-label="Scan mode"
-                value={live ? mode : shot?.mode || mode}
+              <input
+                type="file"
+                hidden
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                ref={input}
                 onChange={(e) => {
-                  choose(e.target.value);
-                  if (shot && !live) change({ mode: e.target.value });
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  if (files.length)
+                    run("Reading photos…", async () => {
+                      if (files.length + shots.length > 12)
+                        throw Error("Import up to 12 photos per batch.");
+                      const batch: Shot[] = [];
+                      for (const f of files) {
+                        if (f.size > 30000000)
+                          throw Error("Choose images under 30 MB.");
+                        const img = await createImageBitmap(f);
+                        try {
+                          batch.push(take(img));
+                        } finally {
+                          img.close();
+                        }
+                      }
+                      add(batch);
+                    });
                 }}
-              >
-                {["Document", "ID card", "Receipt", "Book spread"].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-            {!shot && (
-              <p>
-                Choose up to 12 JPG, PNG or WebP photos. Review the crop before
-                adding pages.
-              </p>
-            )}
+              />
+              <label>
+                <span>Scan mode</span>
+                <select
+                  aria-label="Scan mode"
+                  value={live ? mode : shot?.mode || mode}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    if (shot && !live) change({ mode: e.target.value });
+                  }}
+                >
+                  {["Document", "ID card", "Receipt", "Book spread"].map(
+                    (v) => (
+                      <option key={v}>{v}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+              {!shot && (
+                <p>
+                  Choose up to 12 JPG, PNG or WebP photos. Review the crop
+                  before adding pages.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-        {reviewing && shot ? (
-          <>
-            <div className="photoRail">
-              <div
-                ref={strip}
-                className="photoStrip"
-                role="group"
-                aria-label="Captured photos"
-              >
-                {shots.map((item, i) => (
+          {reviewing && shot ? (
+            <>
+              <div className="photoRail">
+                <div
+                  ref={strip}
+                  className="photoStrip"
+                  role="group"
+                  aria-label="Captured photos"
+                >
+                  {shots.map((item, i) => (
+                    <button
+                      aria-pressed={index === i}
+                      className={index === i ? "active" : ""}
+                      key={i}
+                      onClick={() => go(i)}
+                    >
+                      <PhotoThumb image={item.image} />
+                      Photo {i + 1}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  aria-label="Remove photo"
+                  title="Remove selected photo"
+                  onClick={() => {
+                    set(shots.filter((_, i) => i !== index));
+                    go(Math.max(0, index - 1));
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+              {geometry &&
+                Math.min(geometry.width, geometry.height) <
+                  (shot.mode === "ID card"
+                    ? 450
+                    : shot.mode === "Receipt"
+                      ? 550
+                      : 1000) && (
+                  <div className="scanResolution">
+                    <span>
+                      {geometry.width} × {geometry.height} px
+                    </span>
+                    <div>
+                      Small text may blur. Move closer
+                      <span className="scanAdvice">
+                        {" "}
+                        and keep all four corners in view, or choose a
+                        higher-resolution photo
+                      </span>
+                      .
+                    </div>
+                  </div>
+                )}
+              {shot.missed && (
+                <p role="status" className="cropNotice">
+                  No clear paper outline found. Check the crop.
+                </p>
+              )}
+              <div className="scanSwitch" role="group" aria-label="Review view">
+                <button
+                  aria-pressed={cropping}
+                  onClick={() => setCropping(true)}
+                >
+                  <Crop />
+                  Crop
+                </button>
+                <button
+                  aria-pressed={!cropping}
+                  onClick={() => setCropping(false)}
+                >
+                  <SlidersHorizontal />
+                  Filters
+                </button>
+              </div>
+              <div className="capViews">
+                <div className="scanPanel">
+                  <div className="panelHeading">
+                    <Crop />
+                    Adjust crop<span>Drag the corners</span>
+                  </div>
+                  <div className="scanSurface">
+                    <div className="capPhoto">
+                      <canvas ref={original} />
+                      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <polygon
+                          points={shot.points
+                            .map((p) => p.x * 100 + "," + p.y * 100)
+                            .join(" ")}
+                          fill="#7658ff12"
+                          stroke="#846aff"
+                          strokeWidth=".6"
+                        />
+                      </svg>
+                      {shot.points.map((p, i) => (
+                        <button
+                          key={i}
+                          className="corner"
+                          aria-label={"Corner " + (i + 1)}
+                          style={{
+                            left: p.x * 100 + "%",
+                            top: p.y * 100 + "%",
+                          }}
+                          onPointerDown={(e) => {
+                            if (!e.isPrimary || e.button !== 0) return;
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            focusCorner(i);
+                          }}
+                          onLostPointerCapture={() => focusCorner(null)}
+                          onPointerCancel={() => focusCorner(null)}
+                          onPointerUp={() => focusCorner(null)}
+                          onBlur={() => focusCorner(null)}
+                          onKeyUp={(e) => {
+                            if (e.key.startsWith("Arrow")) focusCorner(null);
+                          }}
+                          onPointerMove={(e) => {
+                            if (!e.currentTarget.hasPointerCapture(e.pointerId))
+                              return;
+                            const r = original.current!.getBoundingClientRect();
+                            update(
+                              i,
+                              (e.clientX - r.left) / r.width,
+                              (e.clientY - r.top) / r.height,
+                            );
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key.startsWith("Arrow")) {
+                              e.preventDefault();
+                              focusCorner(i);
+                              update(
+                                i,
+                                p.x +
+                                  (e.key === "ArrowLeft"
+                                    ? -0.005
+                                    : e.key === "ArrowRight"
+                                      ? 0.005
+                                      : 0),
+                                p.y +
+                                  (e.key === "ArrowUp"
+                                    ? -0.005
+                                    : e.key === "ArrowDown"
+                                      ? 0.005
+                                      : 0),
+                              );
+                            }
+                          }}
+                        />
+                      ))}
+                    </div>
+                    {corner !== null && (
+                      <div
+                        className="cropLens"
+                        data-left={shot.points[corner].x > 0.5}
+                        aria-hidden="true"
+                      >
+                        <canvas ref={lens} width={320} height={320} />
+                        <span>4×</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="scanPanel">
+                  <div className="panelHeading">
+                    <Eye />
+                    Preview
+                    {shot.filter !== "Original" && (
+                      <button
+                        className="scanCompare"
+                        aria-label="Compare original"
+                        aria-pressed={compareOriginal}
+                        onClick={() => compare(!compareOriginal)}
+                      >
+                        {compareOriginal ? "Show filter" : "Compare"}
+                      </button>
+                    )}
+                    <span>
+                      {compareOriginal
+                        ? ""
+                        : shot.mode === "Book spread"
+                          ? "Two pages · "
+                          : shot.mode === "ID card"
+                            ? "Card ratio · "
+                            : shot.mode === "Receipt" && shot.filter === "Auto"
+                              ? "Grayscale · "
+                              : ""}
+                      {compareOriginal ? "Unfiltered" : shot.filter}
+                    </span>
+                  </div>
+                  <div className="scanSurface">
+                    <div className="capPhoto">
+                      <canvas aria-label="Corrected preview" ref={preview} />
+                      {shot.mode === "Book spread" && <div className="spine" />}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="filterHeading">
+                <SlidersHorizontal />
+                Filters
+                {shots.length > 1 && (
                   <button
-                    aria-pressed={index === i}
-                    className={index === i ? "active" : ""}
-                    key={i}
-                    onClick={() => go(i)}
+                    disabled={shots.every(
+                      (s) =>
+                        s.filter === shot.filter &&
+                        s.strength === shot.strength,
+                    )}
+                    onClick={() =>
+                      set(
+                        shots.map((s) => ({
+                          ...s,
+                          filter: shot.filter,
+                          strength: shot.strength,
+                        })),
+                      )
+                    }
                   >
-                    <PhotoThumb image={item.image} />
-                    Photo {i + 1}
+                    <Layers />
+                    Apply filter to all
+                  </button>
+                )}
+              </div>
+              <div className="scanLooks" role="group" aria-label="Scan filters">
+                {looks.map((look, i) => (
+                  <button
+                    key={look}
+                    aria-pressed={shot.filter === look}
+                    onClick={() =>
+                      change({
+                        filter: look,
+                        strength: look === shot.filter ? shot.strength : 100,
+                      })
+                    }
+                  >
+                    {samples[i] && <img src={samples[i]} alt="" />}
+                    {shot.filter === look && <Check />}
+                    {look}
                   </button>
                 ))}
               </div>
-              <button
-                aria-label="Remove photo"
-                title="Remove selected photo"
-                onClick={() => {
-                  set(shots.filter((_, i) => i !== index));
-                  go(Math.max(0, index - 1));
-                }}
-              >
-                <Trash2 />
-              </button>
-            </div>
-            {geometry &&
-              Math.min(geometry.width, geometry.height) <
-                (shot.mode === "ID card"
-                  ? 450
-                  : shot.mode === "Receipt"
-                    ? 550
-                    : 1000) && (
-                <div className="scanResolution">
-                  <span>
-                    {geometry.width} × {geometry.height} px
-                  </span>
-                  Small text may blur. Move closer and keep all four corners in
-                  view, or choose a higher-resolution photo.
+              {shot.filter === "Original" ? (
+                <div className="scanStrength">
+                  Original colors · Crop and perspective correction only
                 </div>
+              ) : (
+                <label className="scanStrength">
+                  Strength
+                  <input
+                    aria-label="Filter strength"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={shot.strength}
+                    onChange={(e) => change({ strength: +e.target.value })}
+                  />
+                  <output>{shot.strength}%</output>
+                </label>
               )}
-            {shot.missed && (
-              <p role="status">
-                No clear paper outline found. Drag the four corners to adjust
-                the crop or keep the current frame.
-              </p>
-            )}
-            <div className="capViews">
-              <div className="scanPanel">
-                <div className="panelHeading">
-                  <Crop />
-                  Adjust crop<span>Drag the corners</span>
-                </div>
-                <div className="scanSurface">
-                  <div className="capPhoto">
-                    <canvas ref={original} />
-                    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                      <polygon
-                        points={shot.points
-                          .map((p) => p.x * 100 + "," + p.y * 100)
-                          .join(" ")}
-                        fill="#7658ff12"
-                        stroke="#846aff"
-                        strokeWidth=".6"
-                      />
-                    </svg>
-                    {shot.points.map((p, i) => (
-                      <button
-                        key={i}
-                        className="corner"
-                        aria-label={"Corner " + (i + 1)}
-                        style={{ left: p.x * 100 + "%", top: p.y * 100 + "%" }}
-                        onPointerDown={(e) => {
-                          if (!e.isPrimary || e.button !== 0) return;
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                          focusCorner(i);
-                        }}
-                        onLostPointerCapture={() => focusCorner(null)}
-                        onPointerCancel={() => focusCorner(null)}
-                        onPointerUp={() => focusCorner(null)}
-                        onBlur={() => focusCorner(null)}
-                        onKeyUp={(e) => {
-                          if (e.key.startsWith("Arrow")) focusCorner(null);
-                        }}
-                        onPointerMove={(e) => {
-                          if (!e.currentTarget.hasPointerCapture(e.pointerId))
-                            return;
-                          const r = original.current!.getBoundingClientRect();
-                          update(
-                            i,
-                            (e.clientX - r.left) / r.width,
-                            (e.clientY - r.top) / r.height,
-                          );
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key.startsWith("Arrow")) {
-                            e.preventDefault();
-                            focusCorner(i);
-                            update(
-                              i,
-                              p.x +
-                                (e.key === "ArrowLeft"
-                                  ? -0.005
-                                  : e.key === "ArrowRight"
-                                    ? 0.005
-                                    : 0),
-                              p.y +
-                                (e.key === "ArrowUp"
-                                  ? -0.005
-                                  : e.key === "ArrowDown"
-                                    ? 0.005
-                                    : 0),
-                            );
-                          }
-                        }}
-                      />
-                    ))}
-                  </div>
-                  {corner !== null && (
-                    <div
-                      className="cropLens"
-                      data-left={shot.points[corner].x > 0.5}
-                      aria-hidden="true"
-                    >
-                      <canvas ref={lens} width={320} height={320} />
-                      <span>4×</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="scanPanel">
-                <div className="panelHeading">
+              <div className="capRow reviewActions">
+                <button
+                  className="cropAction"
+                  onClick={() => {
+                    const detected = edges(shot.image);
+                    change(
+                      detected
+                        ? { points: detected, missed: false }
+                        : { missed: true },
+                    );
+                  }}
+                >
+                  <ScanLine />
+                  Detect edges
+                </button>
+                <button
+                  className="cropAction"
+                  onClick={() => change({ points: full(), missed: false })}
+                >
+                  <Maximize />
+                  Full image
+                </button>
+                <button className="rotateScan" onClick={rotate}>
+                  <RotateCw />
+                  Rotate
+                </button>
+                <button
+                  className="primary addScans"
+                  onClick={() => run("Adding…", finish)}
+                >
+                  <FilePlus />
+                  Add scans
+                </button>
+                <button
+                  className="primary previewScan"
+                  onClick={() => setCropping(false)}
+                >
                   <Eye />
                   Preview
-                  {shot.filter !== "Original" && (
-                    <button
-                      className="scanCompare"
-                      aria-label="Compare original"
-                      aria-pressed={compareOriginal}
-                      onClick={() => compare(!compareOriginal)}
-                    >
-                      {compareOriginal ? "Show filter" : "Compare"}
-                    </button>
-                  )}
-                  <span>
-                    {compareOriginal
-                      ? ""
-                      : shot.mode === "Book spread"
-                        ? "Two pages · "
-                        : shot.mode === "ID card"
-                          ? "Card ratio · "
-                          : shot.mode === "Receipt" && shot.filter === "Auto"
-                            ? "Grayscale · "
-                            : ""}
-                    {compareOriginal ? "Unfiltered" : shot.filter}
-                  </span>
-                </div>
-                <div className="scanSurface">
-                  <div className="capPhoto">
-                    <canvas aria-label="Corrected preview" ref={preview} />
-                    {shot.mode === "Book spread" && <div className="spine" />}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="filterHeading">
-              <SlidersHorizontal />
-              Filters
-              {shots.length > 1 && (
-                <button
-                  disabled={shots.every(
-                    (s) =>
-                      s.filter === shot.filter && s.strength === shot.strength,
-                  )}
-                  onClick={() =>
-                    set(
-                      shots.map((s) => ({
-                        ...s,
-                        filter: shot.filter,
-                        strength: shot.strength,
-                      })),
-                    )
-                  }
-                >
-                  <Layers />
-                  Apply filter to all
                 </button>
-              )}
-            </div>
-            <div className="scanLooks" role="group" aria-label="Scan filters">
-              {looks.map((look, i) => (
-                <button
-                  key={look}
-                  aria-pressed={shot.filter === look}
-                  onClick={() =>
-                    change({
-                      filter: look,
-                      strength: look === shot.filter ? shot.strength : 100,
-                    })
-                  }
-                >
-                  {samples[i] && <img src={samples[i]} alt="" />}
-                  {shot.filter === look && <Check />}
-                  {look}
-                </button>
-              ))}
-            </div>
-            {shot.filter === "Original" ? (
-              <div className="scanStrength">
-                Original colors · Crop and perspective correction only
               </div>
-            ) : (
-              <label className="scanStrength">
-                Strength
-                <input
-                  aria-label="Filter strength"
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={shot.strength}
-                  onChange={(e) => change({ strength: +e.target.value })}
-                />
-                <output>{shot.strength}%</output>
-              </label>
-            )}
-            <div className="capRow reviewActions">
-              <button
-                onClick={() => {
-                  const detected = edges(shot.image);
-                  change(
-                    detected
-                      ? { points: detected, missed: false }
-                      : { missed: true },
-                  );
-                }}
-              >
-                <ScanLine />
-                Detect edges
-              </button>
-              <button onClick={() => change({ points: full(), missed: false })}>
-                <Maximize />
-                Full image
-              </button>
-              <button onClick={rotate}>
-                <RotateCw />
-                Rotate
-              </button>
-              <button
-                className="primary"
-                onClick={() => run("Adding…", finish)}
-              >
-                <FilePlus />
-                Add scans
-              </button>
-            </div>
-          </>
-        ) : null}
-        {(busy || error) && <p role="status">{busy || error}</p>}
+            </>
+          ) : null}
+          {(busy || error) && <p role="status">{busy || error}</p>}
+        </div>
       </fieldset>
     </dialog>
   );

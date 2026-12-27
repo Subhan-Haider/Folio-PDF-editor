@@ -347,7 +347,10 @@ main dialog.capture {
   align-items: center;
   padding-bottom: 0;
 }
-.capture[data-review="true"] fieldset > * {
+.capture .scanBody {
+  display: contents;
+}
+.capture[data-review="true"] .scanBody > * {
   grid-column: 1/-1;
 }
 .capture[data-review="true"] .capTitle {
@@ -519,7 +522,7 @@ main dialog.capture {
   background: var(--desk);
   color: var(--muted);
 }
-.scanResolution span {
+.scanResolution > span {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   font-weight: 600;

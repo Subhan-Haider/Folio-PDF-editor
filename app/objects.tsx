@@ -88,6 +88,13 @@ export function useObjects({
     [guides, G] = useState<number[]>([]),
     [clip, C] = useState<Mark[]>([]);
   const drag = useRef<Drag | null>(null),
+    tap = useRef<{
+      id: number;
+      x: number;
+      y: number;
+      point: Point;
+      tool: string;
+    } | null>(null),
     live = useRef<Mark[] | undefined>(undefined),
     root = useRef<HTMLDivElement>(null);
   const s = pages[index],
@@ -109,6 +116,7 @@ export function useObjects({
   }
   function cancel() {
     drag.current = null;
+    tap.current = null;
     preview();
     G([]);
   }
@@ -323,7 +331,16 @@ export function useObjects({
     if (tool === "Hand" || e.button !== 0 || drag.current) return;
     const p = point(e);
     if (tool !== "Select") {
-      create(tool, p);
+      // A first touch can become a pan or a pinch. Only a tap places a mark.
+      if (e.pointerType === "touch") {
+        tap.current = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          point: p,
+          tool,
+        };
+      } else create(tool, p);
       return;
     }
     if (!m && !op) {
@@ -362,6 +379,12 @@ export function useObjects({
     };
   }
   function move(e: React.PointerEvent) {
+    const t = tap.current;
+    if (
+      t?.id === e.pointerId &&
+      Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8
+    )
+      tap.current = null;
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     const p = point(e),
@@ -414,6 +437,12 @@ export function useObjects({
     preview(transform(d.base, d.ids, b, n));
   }
   function end(e: React.PointerEvent) {
+    const t = tap.current;
+    if (t?.id === e.pointerId) {
+      tap.current = null;
+      if (t.tool === tool && Math.hypot(e.clientX - t.x, e.clientY - t.y) <= 8)
+        create(tool, t.point);
+    }
     if (drag.current?.pointer === e.pointerId) {
       if (live.current) commit(live.current);
       else cancel();
@@ -583,6 +612,26 @@ export function useObjects({
       {action("Paste", Clipboard, () => paste(), !clip.length)}
     </>
   );
+  const opacitySlider = (label: string) => (
+    <input
+      aria-label={label}
+      type="range"
+      min="0"
+      max="100"
+      disabled={locked}
+      value={Math.round(first.opacity * 100)}
+      onChange={(e) => update({ opacity: +e.target.value / 100 }, true)}
+      onPointerUp={() => {
+        if (live.current) commit(live.current);
+      }}
+      onKeyUp={() => {
+        if (live.current) commit(live.current);
+      }}
+      onBlur={() => {
+        if (live.current) commit(live.current);
+      }}
+    />
+  );
   const floating = box && tool === "Select" && (
     <div className="floating">
       {selected.length === 1 &&
@@ -607,24 +656,7 @@ export function useObjects({
       )}
       {action("Object properties", Settings2, show)}
       {action("Delete object", Trash2, remove, locked)}
-      <input
-        aria-label="Opacity"
-        type="range"
-        min="0"
-        max="100"
-        disabled={locked}
-        value={Math.round(first.opacity * 100)}
-        onChange={(e) => update({ opacity: +e.target.value / 100 }, true)}
-        onPointerUp={() => {
-          if (live.current) commit(live.current);
-        }}
-        onKeyUp={() => {
-          if (live.current) commit(live.current);
-        }}
-        onBlur={() => {
-          if (live.current) commit(live.current);
-        }}
-      />
+      {opacitySlider("Opacity")}
       <span>
         {Math.round(box.w)} × {Math.round(box.h)} · {Math.round(box.a) % 360}°
       </span>
@@ -779,7 +811,8 @@ export function useObjects({
           </div>
 
           <p>
-            Opacity <b>{Math.round(first.opacity * 100)}%</b>
+            Opacity {opacitySlider("Adjust object opacity")}{" "}
+            <b>{Math.round(first.opacity * 100)}%</b>
           </p>
           {selected.length === 1 && first.kind === "Text" && (
             <fieldset disabled={locked}>

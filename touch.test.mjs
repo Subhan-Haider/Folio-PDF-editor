@@ -47,6 +47,22 @@ try {
   await p.waitForTimeout(180);
   assert.notEqual(await p.getByTitle("Reset zoom").textContent(), "100%");
   await p.getByTitle("Reset zoom").tap();
+  await p.locator(".dock").getByText("Text", { exact: true }).tap();
+  const paper = p.locator("article .paper").first();
+  const start = await paper.boundingBox();
+  const cx = start.x + start.width * 0.6,
+    cy = start.y + start.height * 0.42;
+  await touch("Start", { x: cx - 42, y: cy }, { x: cx + 42, y: cy });
+  await touch("Move", { x: cx - 84, y: cy }, { x: cx + 84, y: cy });
+  await p.waitForTimeout(200);
+  await touch("End");
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  const end = await paper.boundingBox();
+  assert.ok(end.width > start.width * 1.8);
+  assert.ok(Math.abs(end.x + end.width * 0.6 - cx) < 2);
+  assert.ok(Math.abs(end.y + end.height * 0.42 - cy) < 2);
+  await p.getByTitle("Reset zoom").tap();
+  await p.getByTitle("Select", { exact: true }).tap();
   await p.getByTitle("Signature", { exact: true }).tap();
   await p.getByText("Upload", { exact: true }).tap();
   const png = new PNG({ width: 50, height: 25 });

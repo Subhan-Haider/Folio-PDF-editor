@@ -28,10 +28,30 @@ try {
   };
   const dock = (name) =>
     p.locator(".dock").getByRole("button", { name, exact: true }).tap();
-  for (const width of [320, 390, 768, 844]) {
-    await p.setViewportSize({ width, height: width === 844 ? 390 : 740 });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [768, 1024],
+    [844, 390],
+  ]) {
+    await p.setViewportSize({ width, height });
     await check("editor");
-    if (width < 680) {
+    const pageArea = () =>
+      p.locator("article").evaluate((el) => el.clientHeight);
+    const before = await pageArea();
+    await p.getByTitle("Reading mode").tap();
+    assert.ok((await pageArea()) > before + 80);
+    await check("reading mode");
+    await p.getByTitle("Exit reading mode").tap();
+    if (height < width) {
+      await p.getByTitle("Toggle page tools").tap();
+      const props = await p.locator("aside.tools").boundingBox();
+      assert.ok(props.height >= height - 1 && props.width < width);
+      await check("Landscape properties");
+      await p.getByTitle("Close properties").tap();
+    }
+    if (width < 680 && height > width) {
       for (const [button, selector] of [
         ["Pages", "aside[aria-label='Document pages']"],
         ["Properties", ".tools"],
@@ -54,6 +74,9 @@ try {
       await p.locator(".finder input").fill("Export");
       await p.locator(".command button").first().tap();
       await p.locator("dialog[data-task=Export]").waitFor();
+      const pages = p.getByLabel("Page ranges");
+      assert.ok((await pages.boundingBox()).width > 100);
+      await pages.fill("1");
       if (width === 390) {
         await p.locator("[data-format=png]").tap();
         await p.getByText("Prepare PNG", { exact: true }).tap();
@@ -71,6 +94,15 @@ try {
         .setInputFiles("public/folio-180.png");
       await scanner.getByText("Photo 1").waitFor();
       await check("Scan review");
+      await scanner.getByRole("button", { name: "Crop", exact: true }).tap();
+      await scanner.locator(".corner").first().waitFor();
+      assert.equal(
+        await scanner.getByLabel("Corrected preview").isVisible(),
+        false,
+      );
+      await scanner.getByRole("button", { name: "Preview", exact: true }).tap();
+      await scanner.getByLabel("Corrected preview").waitFor();
+      assert.equal(await scanner.locator(".corner").first().isVisible(), false);
       await scanner.getByText("Natural", { exact: true }).tap();
       await scanner.getByLabel("Filter strength").fill("50");
       await scanner.getByLabel("Close scanner").tap();

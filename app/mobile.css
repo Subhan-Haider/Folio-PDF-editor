@@ -232,7 +232,7 @@ main.landing {
   main .tablist button {
     min-height: 38px;
   }
-  main :is(dialog.bench, dialog.composer, dialog.capture) {
+  main :is(dialog.bench, dialog.composer, dialog.capture)[open] {
     width: 100%;
     max-width: 100%;
     max-height: 95dvh;
@@ -240,6 +240,12 @@ main.landing {
     margin: auto 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     scroll-padding-block: 66px 90px;
+  }
+  main dialog.composer[open] {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  main .composer textarea {
+    touch-action: pan-y;
   }
   main .benchTitle {
     padding: 10px 14px;
@@ -265,7 +271,7 @@ main.landing {
   main .bench .row > label:has(input[aria-label="Page ranges"]) {
     flex: 1 1 165px;
   }
-  main .bench .row input[aria-label="Page ranges"] {
+  main .bench .row:not(.exportFields) input[aria-label="Page ranges"] {
     flex: 1;
     width: 0;
     min-width: 85px;
@@ -516,5 +522,473 @@ main.landing {
   }
   main .privacy {
     margin-top: 10px;
+  }
+}
+
+/* Keep the crop and the corrected preview mounted while switching views. */
+.capture .scanSwitch,
+.capture .reviewActions .previewScan {
+  display: none;
+}
+@media (max-width: 660px) {
+  main .capture[data-review="true"] {
+    scroll-padding-block: 12px 72px;
+  }
+  main .capture[data-review="true"] .scanBody {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: calc(95dvh - 2px - env(safe-area-inset-bottom));
+  }
+  main .capture[data-review="true"] .capViews {
+    flex: 1 0 244px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  main .capture .scanPanel {
+    display: flex;
+    flex-direction: column;
+  }
+  main .capture .capTitle {
+    padding-block: 8px;
+    margin-bottom: 8px;
+    flex-wrap: nowrap;
+  }
+  main .capture .capTitle h2 svg {
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+  }
+  main .capture[data-review="true"] .capTitle span {
+    padding: 4px;
+    white-space: nowrap;
+  }
+  main .capture[data-review="true"] .sourceControls {
+    flex-wrap: nowrap;
+  }
+  main .capture[data-review="true"] .sourceControls label {
+    flex: 1;
+    margin: 0;
+  }
+  main .capture[data-review="true"] .sourceControls select {
+    width: 100%;
+    flex: 1;
+  }
+  main .capture[data-review="true"] .sourceControls button {
+    flex: none;
+    width: 44px;
+    min-height: 42px;
+    padding: 0;
+    color: var(--blue);
+  }
+  main .capture[data-review="true"] .sourceControls button span,
+  main .capture .scanAdvice {
+    display: none;
+  }
+  main .capture[data-review="true"] .photoRail {
+    margin-top: 6px;
+    justify-content: space-between;
+  }
+  main .capture .photoRail > button {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
+  main .capture .scanResolution,
+  main .capture .cropNotice {
+    font-size: 12px;
+    margin: 5px 0;
+    line-height: 1.35;
+  }
+  main .capture .scanResolution {
+    padding: 6px;
+    gap: 6px;
+  }
+  main .capture .scanSwitch {
+    display: flex;
+    gap: 4px;
+    border-radius: 12px;
+    padding: 3px;
+    background: var(--desk);
+    margin: 8px 0;
+  }
+  main .capture .scanSwitch button {
+    flex: 1;
+    justify-content: center;
+    height: 38px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  main .capture .scanSwitch button[aria-pressed="true"] {
+    color: var(--blue);
+    background: var(--bg);
+    box-shadow: 0 1px 4px #19134620;
+    font-weight: 650;
+  }
+  main .capture .capViews {
+    margin: 0;
+  }
+  main .capture[data-cropping="false"] :is(.scanPanel:first-child, .cropAction),
+  main
+    .capture[data-cropping="true"]
+    :is(
+      .scanPanel:last-child,
+      .filterHeading,
+      .scanLooks,
+      .scanStrength,
+      .addScans
+    ),
+  main .capture .filterHeading:not(:has(button)) {
+    display: none;
+  }
+  main .capture .panelHeading {
+    height: 42px;
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  main .capture .panelHeading > svg {
+    display: none;
+  }
+  main .capture .panelHeading span {
+    padding-inline: 4px;
+    text-align: right;
+  }
+  main .capture .scanCompare {
+    min-height: 36px;
+    padding: 5px 8px;
+  }
+  main .capture .scanPanel .scanSurface {
+    flex: 1;
+    container-type: size;
+  }
+  main .capture .scanSurface .capPhoto canvas {
+    max-height: 100cqh;
+  }
+  main .capture .scanPanel:last-child .scanSurface {
+    padding: 8px;
+  }
+  main .capture .scanLooks {
+    margin: 8px 0 0;
+    scrollbar-width: none;
+    padding-bottom: 0;
+    overscroll-behavior-x: contain;
+  }
+  main .capture .scanStrength {
+    margin: 4px 0;
+    min-height: 40px;
+  }
+  main .capture .reviewActions {
+    padding-block: 6px;
+    flex-wrap: nowrap;
+  }
+  main .capture[data-cropping="true"] .reviewActions .previewScan {
+    display: flex;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+  main .capture[data-cropping="true"] .reviewActions button:not(.primary) {
+    flex-direction: column;
+    flex: 1;
+    font-size: 10px;
+    padding: 4px 1px;
+    gap: 4px;
+  }
+  main .capture[data-cropping="false"] .reviewActions .rotateScan {
+    font-size: 13px;
+    width: auto;
+    gap: 6px;
+  }
+  main .capture[data-cropping="false"] .reviewActions .addScans {
+    width: 60%;
+  }
+}
+@media (max-width: 360px) {
+  main .capture[data-review="true"] .sourceControls label span {
+    display: none;
+  }
+}
+@media (min-width: 661px) and (max-width: 890px) {
+  main .capture .scanLooks {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 100px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+}
+
+main .readerToggle {
+  display: none;
+}
+@media (max-width: 959px) {
+  main .readerToggle {
+    display: flex;
+    color: var(--blue);
+    background: var(--active);
+    border-radius: 10px;
+  }
+  main.reading > :is(header, .ribbon, .tablist, .dock),
+  main.reading section > aside,
+  main.reading .historyButtons {
+    display: none;
+  }
+  main.reading footer {
+    height: calc(46px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  main.editing article {
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+  }
+  main .properties input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    accent-color: var(--blue);
+    margin-inline: 10px;
+  }
+  main .tools .numbers input {
+    height: 40px;
+    min-width: 0;
+    width: min(100px, 75%);
+  }
+  main .tools .properties select {
+    max-width: 72%;
+    min-height: 40px;
+  }
+  main .tools .properties .flex button,
+  main .sideActions button,
+  main .tools .grid button,
+  main .ribbon #edit-tools :is(button, label) {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  main .floating {
+    padding-inline: 5px;
+    scrollbar-width: none;
+  }
+  main
+    .floating
+    :is(
+      [aria-label="Edit object"],
+      [aria-label="Duplicate object"],
+      [aria-label="Rotate 90°"],
+      [aria-label="Object properties"]
+    ) {
+    order: -2;
+  }
+  main .floating [aria-label="Delete object"] {
+    order: -1;
+    color: #e4475c;
+  }
+  main .toast {
+    max-width: 94vw;
+    width: max-content;
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 679px) {
+  main footer {
+    gap: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  main footer button {
+    min-width: clamp(26px, 14vw - 19px, 44px);
+    padding-inline: 2px;
+  }
+  main footer .readerToggle {
+    margin-left: 3px;
+    min-width: 36px;
+  }
+  main footer input {
+    width: 38px;
+    padding: 6px 1px;
+    margin-right: 3px;
+  }
+  main footer i {
+    display: none;
+  }
+  main .bench .exportFields label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main .bench .exportFormats button {
+    min-height: 44px;
+    padding: 5px 7px;
+    gap: 6px;
+  }
+  main .bench .exportFormats button small {
+    display: block;
+    margin-top: 1px;
+  }
+  main .bench .exportActions {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    padding: 8px 0;
+    z-index: 2;
+  }
+  main .bench .row.exportActions .primary {
+    width: auto;
+    flex: 1 1 auto;
+  }
+  main .tools .panelHead {
+    margin-inline: -16px;
+  }
+  main .properties p:has(input[type="range"]) {
+    align-items: center;
+  }
+  main .toast {
+    bottom: calc(114px + env(safe-area-inset-bottom));
+  }
+  main .tablist b,
+  main .tablist button:not([title]) {
+    max-width: 45vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    flex-shrink: 0;
+  }
+  main .tablist button[title] {
+    flex: none;
+    width: 40px;
+    position: sticky;
+    right: 0;
+    background: var(--bg);
+  }
+}
+@media (max-width: 679px) and (min-height: 501px),
+  (max-width: 679px) and (orientation: portrait) {
+  /* The dock already provides both side panels. */
+  main
+    .ribbon
+    #edit-tools
+    :is([aria-label="Toggle pages"], [aria-label="Toggle page tools"]) {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  main.editing header .grow {
+    display: block;
+  }
+  main.editing footer {
+    height: calc(40px + env(safe-area-inset-bottom));
+  }
+  main.editing .toast {
+    bottom: calc(44px + env(safe-area-inset-bottom));
+  }
+  main.editing .ribbon #edit-tools {
+    height: 46px;
+  }
+  main .ribbon .editGroup {
+    padding: 1px;
+  }
+  main .capture .scanSources[data-review="false"] .viewfinder {
+    height: 67dvh;
+  }
+  main .capture .scanSources[data-review="false"] .sourceControls button {
+    min-height: 36px;
+  }
+  main .capture .autoSnap {
+    padding-block: 3px;
+  }
+  main :is(dialog.bench, dialog.capture, dialog.composer) {
+    max-width: calc(
+      100% - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
+    margin-inline: auto;
+  }
+}
+@media (max-width: 959px) and (max-height: 500px) and (orientation: landscape) {
+  main .panelShade,
+  main .panelShade[data-properties="true"] {
+    position: fixed;
+    z-index: 7;
+  }
+  main .tools {
+    position: fixed;
+    z-index: 8;
+    inset: 0 env(safe-area-inset-right) 0 auto;
+    width: min(320px, 82vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 14px 0 0 14px;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  main .tools .panelHead {
+    position: sticky;
+    top: -12px;
+    margin: -12px -16px 12px;
+    background: var(--bg);
+    z-index: 2;
+  }
+  main .tools .panelHead button {
+    width: 42px;
+  }
+}
+@media (max-width: 679px) and (max-height: 500px) and (orientation: landscape) {
+  main section > aside:not(.tools) {
+    position: fixed;
+    z-index: 8;
+    left: env(safe-area-inset-left);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  main .capture .capTitle {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--bg);
+  }
+  main .capture[data-review="true"] {
+    scroll-padding-top: 62px;
+  }
+  main .capture .scanSources[data-review="false"] .viewfinder {
+    height: clamp(230px, 95dvh - 320px, 56dvh);
+  }
+  main .capture .scanSources[data-review="false"] .sourceControls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+  }
+  main
+    .capture
+    .scanSources[data-review="false"]
+    .sourceControls
+    > :is(label, select, p) {
+    grid-column: 1/-1;
+  }
+  main
+    .capture
+    .scanSources[data-review="false"]
+    .sourceControls
+    label:not(.autoSnap) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  main .capture .scanSources[data-review="false"] .sourceControls button {
+    white-space: normal;
+    padding-inline: 5px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  main
+    .capture
+    .scanSources[data-review="false"]
+    .sourceControls:has(.autoSnap)
+    .primary {
+    grid-column: 1/-1;
+  }
+  main .capture .scanSources[data-review="false"] .autoSnap {
+    justify-content: center;
+    padding-block: 4px;
+  }
+}
+@media (max-width: 959px) {
+  main .capture .viewfinder video {
+    max-height: none;
   }
 }

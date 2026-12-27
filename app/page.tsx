@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   FileText,
   FolderOpen,
@@ -116,6 +116,7 @@ export default function Editor() {
     s = pages[index],
     n = pages.length;
   const [editingBar, Bar] = useState(true);
+  const [reading, setReading] = useState(false);
   const [task, Task] = useState(0);
   function taskKeys(e: React.KeyboardEvent<HTMLDivElement>) {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
@@ -314,6 +315,20 @@ export default function Editor() {
   }
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef({ d: 0, x: 0, y: 0, z: 100 });
+  const anchor = useRef<{ page: HTMLElement; u: number; v: number } | null>(
+    null,
+  );
+  // Reposition after the page has resized, keeping the same text under the fingers.
+  function followPinch() {
+    const point = anchor.current;
+    if (!point || !point.page.isConnected) return;
+    const rect = point.page.getBoundingClientRect();
+    area.current?.scrollBy(
+      rect.left + rect.width * point.u - pinch.current.x,
+      rect.top + rect.height * point.v - pinch.current.y,
+    );
+  }
+  useLayoutEffect(followPinch, [zoom]);
   function fail(e: unknown) {
     E(e instanceof Error ? e.message : "Unable to process this file");
   }
@@ -363,6 +378,7 @@ export default function Editor() {
     const phone = matchMedia("(max-width:679px)");
     const compact = matchMedia("(max-width:959px)");
     function adaptPanels() {
+      if (!compact.matches) setReading(false);
       if (compact.matches) R(false);
       if (phone.matches) L(false);
     }
@@ -406,6 +422,12 @@ export default function Editor() {
         e.target instanceof HTMLInputElement
       )
         return;
+      if (reading) {
+        if (e.key === "Escape") setReading(false);
+        else if (e.key === "ArrowRight" && index < n - 1) go(index + 1);
+        else if (e.key === "ArrowLeft" && index) go(index - 1);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         palette();
@@ -501,7 +523,7 @@ export default function Editor() {
             onError={() => E("Could not render page " + p.index)}
           />
         </div>
-        {objects.layer(p, thumb, w)}
+        {objects.layer(p, thumb || reading, w)}
       </div>
     );
   }
@@ -566,6 +588,21 @@ export default function Editor() {
       </div>
     );
   }
+  function toggleReading() {
+    objects.reset();
+    if (innerWidth < 680) L(false);
+    R(false);
+    setReading(!reading);
+  }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      if (innerWidth < 960) toggleReading();
+      else E("Fullscreen is unavailable in this browser.");
+    }
+  }
   const actions: Action[] = [
     { name: "Open PDF", hint: "Ctrl O", run: () => input.current?.click() },
     { name: "New blank PDF", run: () => open() },
@@ -621,10 +658,7 @@ export default function Editor() {
           },
           {
             name: "Fullscreen",
-            run: () =>
-              document.fullscreenElement
-                ? document.exitFullscreen()
-                : document.documentElement.requestFullscreen(),
+            run: fullscreen,
           },
           ...(step
             ? [{ name: "Undo", hint: "Ctrl Z", run: () => undo(-1) }]
@@ -641,6 +675,7 @@ export default function Editor() {
       className={[
         dark ? "dark" : "",
         file ? "editing" : "landing",
+        reading && file ? "reading" : "",
         over ? "dragging" : "",
       ].join(" ")}
       onDragEnter={(e) => {
@@ -1034,11 +1069,7 @@ export default function Editor() {
                   ))}
                 </select>
               </label>
-              {btn("Fullscreen", Maximize, () =>
-                document.fullscreenElement
-                  ? document.exitFullscreen()
-                  : document.documentElement.requestFullscreen(),
-              )}
+              {btn("Fullscreen", Maximize, fullscreen)}
               {btn(
                 "Toggle page tools",
                 PanelRight,
@@ -1156,6 +1187,18 @@ export default function Editor() {
                   y: (a.y + b.y) / 2,
                   z: zoom,
                 };
+                const { x, y } = pinch.current;
+                const page = document
+                  .elementFromPoint(x, y)
+                  ?.closest<HTMLElement>(".paper");
+                if (page) {
+                  const r = page.getBoundingClientRect();
+                  anchor.current = {
+                    page,
+                    u: (x - r.left) / r.width,
+                    v: (y - r.top) / r.height,
+                  };
+                }
                 e.stopPropagation();
               }
             }
@@ -1183,9 +1226,10 @@ export default function Editor() {
                     ),
                   ),
                 );
-                e.currentTarget.scrollBy(q.x - x, q.y - y);
+                if (!anchor.current) e.currentTarget.scrollBy(q.x - x, q.y - y);
                 q.x = x;
                 q.y = y;
+                followPinch();
                 e.stopPropagation();
               } else if (
                 tool === "Hand" ||
@@ -1199,7 +1243,7 @@ export default function Editor() {
               e.currentTarget.scrollBy(-e.movementX, -e.movementY);
           }}
           onPointerUpCapture={(e) => {
-            if (swipe.current && file && innerWidth < 680) {
+            if (swipe.current && file && innerWidth < 960) {
               const dx = e.clientX - swipe.current.x,
                 dy = e.clientY - swipe.current.y;
               if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 2)
@@ -1207,9 +1251,12 @@ export default function Editor() {
             }
             swipe.current = null;
             fingers.current.delete(e.pointerId);
+            if (fingers.current.size < 2) anchor.current = null;
           }}
           onPointerCancelCapture={(e) => {
+            swipe.current = null;
             fingers.current.delete(e.pointerId);
+            if (fingers.current.size < 2) anchor.current = null;
           }}
         >
           {s && display()}
@@ -1450,6 +1497,14 @@ export default function Editor() {
             area.current?.scrollTo(0, 0);
             go(index);
           })}
+          <button
+            className="readerToggle"
+            title={reading ? "Exit reading mode" : "Reading mode"}
+            aria-pressed={reading}
+            onClick={toggleReading}
+          >
+            {reading ? <Pencil /> : <BookOpen />}
+          </button>
           {!editingBar && (
             <div className="historyButtons">
               {btn("Undo action", Undo2, () => undo(-1), !step)}
