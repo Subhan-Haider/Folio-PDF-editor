@@ -405,27 +405,126 @@ main .bench[data-task="Filters"] .proofStack {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.exportFormats {
+main .bench[data-task="Export"] {
+  width: min(1000px, 96vw);
+}
+main .bench[data-task="Export"] fieldset {
+  position: relative;
+  padding: 22px 24px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
+}
+main .bench[data-task="Export"] fieldset > .row,
+main .bench[data-task="Export"] fieldset > p {
+  margin: 0;
+}
+main .bench[data-task="Export"] fieldset > p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.exportPreview {
+  display: flex;
+  flex-direction: column;
+  background: var(--desk);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.exportLabel,
+.previewCaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+main .bench :is(.exportLabel, .previewCaption) strong {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.25px;
+}
+.previewCaption {
+  padding: 14px 16px;
+  font-size: 13px;
+}
+.exportLabel span,
+.previewCaption span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.exportPages {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 8px 14px 18px;
+  text-align: center;
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/14px
+    14px;
+}
+main .bench .exportPages .row {
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+main .bench .exportPages .sample,
+main .bench .exportPages .compare {
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+  padding: 5px;
+}
+.exportPages img[alt="Converted page"],
+.exportPages .paper {
+  box-shadow: 0 3px 12px #15152d20;
+  max-width: 100%;
+}
+.exportPages img[alt="Converted page"] {
+  width: 100%;
+  max-height: 400px;
+  object-fit: contain;
+}
+.exportPages pre {
+  text-align: left;
+  font-size: 12px;
+}
+.exportPages iframe {
+  width: 100%;
+  height: 360px;
+  background: white;
+}
+.exportFormats {
+  display: grid;
   gap: 8px;
-  margin: 10px 0 20px;
-  padding-bottom: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
 }
 main .bench .exportFormats button {
-  flex: 1 0 156px;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
+  position: relative;
   min-height: 48px;
   border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 9px 12px;
+  border-radius: 10px;
+  padding: 8px 10px;
   font-weight: 550;
+  text-align: left;
+}
+main .bench .exportFormats button:last-child {
+  grid-column: 1/-1;
+  min-height: 36px;
+  justify-content: center;
+}
+main .exportFormats button small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  background: none;
+  padding: 0;
+  margin-top: 3px;
 }
 .exportFormats button svg:first-child {
-  width: 21px;
-  height: 21px;
+  width: 19px;
+  height: 19px;
   color: var(--blue);
 }
 .exportFormats [data-format="PDF"] svg:first-child {
@@ -446,25 +545,81 @@ main .bench .exportFormats button[aria-pressed="true"] {
   border-color: var(--blue);
 }
 .exportFormats button svg:nth-child(2) {
-  margin-left: auto;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 13px;
+  height: 13px;
 }
-main .bench[data-task="Export"] .row label input {
+main .bench .exportFields label {
+  flex: 1 1 40%;
   min-width: 0;
-  flex: 1;
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
 }
-@media (max-width: 600px) {
+main .bench .exportFields input {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+main .bench .exportFields select {
+  width: 100%;
+}
+main .bench .exportActions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+main .bench .exportActions .primary {
+  order: 2;
+  min-width: 158px;
+  justify-content: center;
+}
+main .bench .exportActions button:not(.primary) {
+  margin-right: auto;
+}
+.exportActions b {
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (min-width: 880px) {
+  main .bench[data-task="Export"] fieldset {
+    padding-right: 38%;
+    min-height: 505px;
+  }
+  .exportPreview {
+    position: absolute;
+    right: 24px;
+    top: 22px;
+    bottom: 22px;
+    width: calc(38% - 48px);
+  }
+}
+@media (max-width: 879px) {
+  .exportPreview {
+    order: 1;
+    max-height: 360px;
+  }
+  main .bench[data-task="Export"] fieldset {
+    padding: 14px;
+    gap: 12px;
+  }
+}
+@media (max-width: 639px) {
+  .exportFormats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
   main .bench .exportFormats button {
-    flex-basis: 43%;
-    padding: 6px;
-    gap: 5px;
-    font-size: 12px;
-    min-height: 42px;
+    min-height: 38px;
+    padding: 6px 9px;
   }
-  main .bench[data-task="Export"] .row label {
-    width: 100%;
+  main .exportFormats button small {
+    display: inline;
   }
-  main .bench[data-task="Export"] .row label input[type="checkbox"] {
-    flex: none;
+  main .bench .exportActions .primary {
+    width: auto;
+    min-width: 110px;
   }
 }
 .filterSliders .autoHint {

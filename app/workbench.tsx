@@ -73,11 +73,11 @@ const formats = [
 ];
 const exportOptions = [
   ["PDF", "PDF", FileText],
-  ["png", "PNG", FileImage],
-  ["jpg", "JPEG", FileImage],
   ["docx", "Word DOCX", FileText],
   ["xlsx", "Excel XLSX", FileSpreadsheet],
   ["pptx", "PowerPoint PPTX", Presentation],
+  ["png", "PNG", FileImage],
+  ["jpg", "JPEG", FileImage],
   ["webp", "WebP", FileImage],
   ["svg", "SVG", FileImage],
   ["tiff", "TIFF", FileImage],
@@ -613,6 +613,9 @@ export function Workbench({
   );
   const adjustable = organize && mode !== "Pages";
   const raster = scan || filter || (compress && level !== "Lossless");
+  const visualOutput =
+    result &&
+    ((imageFormats.includes(mode) && mode !== "tiff") || mode === "html");
   return (
     <dialog
       className="bench"
@@ -931,26 +934,88 @@ export function Workbench({
         {!split && !merge && !organize && (
           <>
             {exp && (
-              <div
-                className="exportFormats"
-                role="group"
-                aria-label="Export format"
-              >
-                {exportOptions.map(([value, label, Icon]) => (
-                  <button
-                    key={value}
-                    data-format={value}
-                    aria-pressed={value === "PDF" ? !convert : mode === value}
-                    onClick={() => M(value)}
+              <>
+                <div className="exportPreview">
+                  <div className="previewCaption">
+                    <strong>
+                      {visualOutput ||
+                      result?.preview ||
+                      result?.info !== undefined
+                        ? "Output preview"
+                        : "Source preview"}
+                    </strong>
+                    <span>
+                      {groupsList[0]?.length || 0}{" "}
+                      {groupsList[0]?.length === 1 ? "page" : "pages"}
+                    </span>
+                  </div>
+                  <div
+                    className="exportPages"
+                    key={mode + text + Boolean(result)}
                   >
-                    <Icon />
-                    {label}
-                    {(value === "PDF" ? !convert : mode === value) && <Check />}
-                  </button>
-                ))}
-              </div>
+                    {invalid ? (
+                      <p>Choose a valid page range.</p>
+                    ) : result?.info !== undefined ? (
+                      <pre>{result.info || "No selectable text found."}</pre>
+                    ) : result && visualOutput ? (
+                      <Output
+                        bytes={result.bytes}
+                        ext={result.ext}
+                        mode={mode}
+                      />
+                    ) : result?.preview ? (
+                      result.preview.pages.map((p, i) => (
+                        <div key={p.id} className="compare">
+                          <div>
+                            Original
+                            {view(groupsList[0][i] ?? pages[0], file, 220)}
+                          </div>
+                          <div>Result{view(p, result.preview, 220)}</div>
+                        </div>
+                      ))
+                    ) : (
+                      groupsList[0]?.map((p) => view(p, file, 240))
+                    )}
+                  </div>
+                </div>
+                <div className="exportLabel">
+                  <strong>File format</strong>
+                  <span>
+                    {mode === "PDF"
+                      ? "Processed in your browser"
+                      : "Processed on the local server"}
+                  </span>
+                </div>
+                <div
+                  className="exportFormats"
+                  role="group"
+                  aria-label="Export format"
+                >
+                  {exportOptions.map(([value, label, Icon]) => (
+                    <button
+                      key={value}
+                      data-format={value}
+                      aria-pressed={value === "PDF" ? !convert : mode === value}
+                      onClick={() => M(value)}
+                    >
+                      <Icon />
+                      {["docx", "xlsx", "pptx", "txt"].includes(value) ? (
+                        <span>
+                          {label.split(" ")[0]}{" "}
+                          <small>{label.split(" ")[1]}</small>
+                        </span>
+                      ) : (
+                        label
+                      )}
+                      {(value === "PDF" ? !convert : mode === value) && (
+                        <Check />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
-            <div className="row">
+            <div className={exp ? "row exportFields" : "row"}>
               {!exp && convert && choices(formats)}
               {exp &&
                 !convert &&
@@ -1155,32 +1220,42 @@ export function Workbench({
         )}
         {((!organize && !split && !merge) || adjustable) && (
           <>
-            <div className={directCrop ? "row cropActions" : "row"}>
-              <button
-                disabled={
-                  !!invalid ||
-                  (adjustable && !chosen.length) ||
-                  dpi < 36 ||
-                  dpi > 400
-                }
-                className="primary"
-                onClick={() => run(generate)}
-              >
-                {adjustable || filter || scan
-                  ? "Preview changes"
-                  : exp && convert
-                    ? "Prepare " +
-                      (mode === "images"
-                        ? "ZIP"
-                        : mode === "jpg"
-                          ? "JPEG"
-                          : mode.toUpperCase())
-                    : convert
-                      ? "Convert files"
-                      : compress
-                        ? "Compress PDF"
-                        : "Prepare PDF"}
-              </button>
+            <div
+              className={
+                directCrop
+                  ? "row cropActions"
+                  : exp
+                    ? "row exportActions"
+                    : "row"
+              }
+            >
+              {!(exp && result) && (
+                <button
+                  disabled={
+                    !!invalid ||
+                    (adjustable && !chosen.length) ||
+                    dpi < 36 ||
+                    dpi > 400
+                  }
+                  className="primary"
+                  onClick={() => run(generate)}
+                >
+                  {adjustable || filter || scan
+                    ? "Preview changes"
+                    : exp && convert
+                      ? "Prepare " +
+                        (mode === "images"
+                          ? "ZIP"
+                          : mode === "jpg"
+                            ? "JPEG"
+                            : mode.toUpperCase())
+                      : convert
+                        ? "Convert files"
+                        : compress
+                          ? "Compress PDF"
+                          : "Prepare PDF"}
+                </button>
+              )}
               {exp && (
                 <button
                   onClick={() =>
@@ -1235,14 +1310,15 @@ export function Workbench({
             </div>
             {!(
               filter ||
-              (exp && mode === "PDF") ||
+              exp ||
               (protect && mode === "Save unlocked copy") ||
               ["Page numbers", "Watermark"].includes(mode)
             ) && <p>Uses the local Python server for the selected pages.</p>}
-            {result?.info !== undefined && (
+            {!exp && result?.info !== undefined && (
               <pre>{result.info || "No selectable text found."}</pre>
             )}
-            {result &&
+            {!exp &&
+              result &&
               ["jpg", "png", "webp", "bmp", "svg", "html", "zip"].includes(
                 result.ext,
               ) &&
@@ -1251,7 +1327,7 @@ export function Workbench({
               mode !== "images" && (
                 <Output bytes={result.bytes} ext={result.ext} mode={mode} />
               )}
-            {result?.preview ? (
+            {exp ? null : result?.preview ? (
               <div className="comparisons">
                 {result.preview.pages.map((p, i) =>
                   (filter || compress || scan) && groupsList[0]?.[i] ? (

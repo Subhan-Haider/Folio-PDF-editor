@@ -52,6 +52,19 @@ try {
     await dialog.locator('[data-format="' + format + '"]').click();
     const ext = format === "images" ? "zip" : format.toLowerCase();
     await click("Prepare " + (format === "jpg" ? "JPEG" : ext.toUpperCase()));
+    await dialog
+      .getByRole("button", { name: "Download " + ext.toUpperCase() })
+      .waitFor();
+    assert.equal(await dialog.locator(".exportActions .primary").count(), 1);
+    if (format === "png") {
+      await dialog.getByAltText("Converted page").waitFor();
+      for (const width of [375, 900, 1280]) {
+        await p.setViewportSize({ width, height: 850 });
+        assert.ok(
+          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        );
+      }
+    }
     const [download] = await Promise.all([
       p.waitForEvent("download"),
       click("Download " + ext.toUpperCase()),
