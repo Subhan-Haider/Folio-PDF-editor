@@ -1,8 +1,8 @@
+import { withProperties } from "./metadata";
 import { Live, Compare, Crop } from "./compare";
 import { useState, useEffect, useRef } from "react";
 import {
   X,
-  Plus,
   RotateCw,
   RotateCcw,
   Copy,
@@ -10,8 +10,19 @@ import {
   Scissors,
   ArrowDownUp,
   FilePlus,
+  Files,
+  LayoutGrid,
+  Crop as CropIcon,
+  CloudUpload,
   Printer,
   Download,
+  FileText,
+  FileImage,
+  FileSpreadsheet,
+  Presentation,
+  FileCode,
+  Images,
+  Check,
 } from "lucide-react";
 import { zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
@@ -60,6 +71,21 @@ const formats = [
   "html",
   "images",
 ];
+const exportOptions = [
+  ["PDF", "PDF", FileText],
+  ["docx", "Word DOCX", FileText],
+  ["xlsx", "Excel XLSX", FileSpreadsheet],
+  ["pptx", "PowerPoint PPTX", Presentation],
+  ["png", "PNG", FileImage],
+  ["jpg", "JPEG", FileImage],
+  ["webp", "WebP", FileImage],
+  ["svg", "SVG", FileImage],
+  ["tiff", "TIFF", FileImage],
+  ["bmp", "BMP", FileImage],
+  ["txt", "Text TXT", FileText],
+  ["html", "HTML", FileCode],
+  ["images", "Extract images", Images],
+] as const;
 const explain: Record<string, string> = {
   tiff: "TIFF files download as individual page images. The preview shows the source pages.",
   svg: "SVG text is converted to outlines.",
@@ -85,6 +111,7 @@ export function Workbench({
   apply,
   sheet,
 }: Props) {
+  const directCrop = tool === "Crop";
   const started = useRef(false),
     dialog = useRef<HTMLDialogElement>(null),
     pick = useRef<HTMLInputElement>(null);
@@ -94,19 +121,21 @@ export function Workbench({
     [selected, S] = useState<string[]>([]),
     [imported, F] = useState<Source>(),
     [position, P] = useState(pages.length),
-    [text, V] = useState(""),
+    [text, V] = useState(directCrop ? String(index + 1) : ""),
     [mode, M] = useState(
-      tool === "Split"
-        ? "Every page"
-        : tool === "Organize"
-          ? "Pages"
-          : tool === "Filters"
-            ? "Grayscale"
-            : tool === "Protect"
-              ? "Add password"
-              : tool === "Export"
-                ? "PDF"
-                : "jpg",
+      directCrop
+        ? "Crop"
+        : tool === "Split"
+          ? "Every page"
+          : tool === "Organize"
+            ? "Pages"
+            : tool === "Filters"
+              ? "Auto"
+              : tool === "Protect"
+                ? "Add password"
+                : tool === "Export"
+                  ? "PDF"
+                  : "jpg",
     );
   const [cuts, C] = useState<number[]>([]),
     [dpi, D] = useState(144),
@@ -132,17 +161,17 @@ export function Workbench({
   }>();
   const merge = tool === "Merge",
     split = tool === "Split",
-    organize = tool === "Organize",
+    organize = directCrop || tool === "Organize",
     compress = tool === "Compress",
-    convert = tool === "Convert",
     protect = tool === "Protect",
     exp = tool === "Export",
+    convert = tool === "Convert" || (exp && formats.includes(mode)),
     filter = tool === "Filters",
     scan = tool === "Scan";
   const current = merge ? imported : file,
     items = merge ? imported?.pages || [] : pages,
     n = pages.length;
-  const chosen = items.filter((p) => selected.includes(p.id));
+
   const selectedPages = () => range(text, n).map((i) => pages[i]);
   const op = scan ? "scan" : filter ? "filters" : mode.toLowerCase();
   async function run(fn: () => Promise<void>) {
@@ -198,6 +227,7 @@ export function Workbench({
     E("");
   }, [
     mode,
+    name,
     text,
     dpi,
     quality,
@@ -287,12 +317,19 @@ export function Workbench({
   } catch (e) {
     invalid = String(e);
   }
+  const chosen = directCrop
+    ? (groupsList[0] ?? [])
+    : items.filter((p) => selected.includes(p.id));
   const result = invalid ? undefined : previousResult;
   async function zip() {
     const files: Record<string, Uint8Array> = {};
     for (let i = 0; i < groupsList.length; i++) {
       B("Creating PDF " + (i + 1) + " of " + groupsList.length);
-      files["Part-" + (i + 1) + ".pdf"] = await save(file.bytes, groupsList[i]);
+      files["Part-" + (i + 1) + ".pdf"] = await withProperties(
+        await save(file.bytes, groupsList[i]),
+        file,
+        name + "-" + (i + 1),
+      );
     }
     send(zipSync(files, { level: 0 }), name + ".zip");
   }
@@ -387,7 +424,7 @@ export function Workbench({
         ? mode === "Add password"
           ? "protect"
           : "unlock"
-        : exp
+        : exp && !convert
           ? (
               {
                 PDF: "pdf",
@@ -399,10 +436,12 @@ export function Workbench({
           : op;
     if (task === "protect" && !password) throw Error("Enter a password.");
     B("Processing " + task + "…");
-    const bytes =
+    const payload =
+      task === "protect" ? await withProperties(input, file, name) : input;
+    let bytes =
       task === "pdf" || task === "unlock"
         ? input
-        : await processFile(input, task, {
+        : await processFile(payload, task, {
             dpi,
             quality,
             password,
@@ -420,6 +459,13 @@ export function Workbench({
         ? "zip"
         : mode
       : "pdf";
+    if (
+      ext === "pdf" &&
+      !edit &&
+      task !== "protect" &&
+      mode !== "Remove metadata"
+    )
+      bytes = await withProperties(bytes, file, name);
     const preview =
       ext === "pdf" && task !== "protect"
         ? { ...(await read(bytes)), bytes, name }
@@ -566,11 +612,14 @@ export function Workbench({
     </div>
   );
   const adjustable = organize && mode !== "Pages";
-  const [live, setLive] = useState(false);
   const raster = scan || filter || (compress && level !== "Lossless");
+  const visualOutput =
+    result &&
+    ((imageFormats.includes(mode) && mode !== "tiff") || mode === "html");
   return (
     <dialog
       className="bench"
+      data-task={tool}
       aria-label={tool}
       ref={dialog}
       onCancel={(e) => {
@@ -586,6 +635,17 @@ export function Workbench({
     >
       <div className="benchTitle">
         <h2>
+          {exp ? (
+            <Download />
+          ) : merge ? (
+            <Files />
+          ) : split ? (
+            <Scissors />
+          ) : directCrop ? (
+            <CropIcon />
+          ) : organize ? (
+            <LayoutGrid />
+          ) : null}
           {tool}
           {merge || split || organize ? " pages" : ""}
         </h2>
@@ -593,12 +653,7 @@ export function Workbench({
           <X />
         </button>
       </div>
-      <fieldset
-        disabled={!!busy}
-        onChange={() => {
-          if (filter) setLive(true);
-        }}
-      >
+      <fieldset disabled={!!busy}>
         {merge && (
           <>
             <input
@@ -613,7 +668,7 @@ export function Workbench({
               }}
             />
             <button className="dropzone" onClick={() => pick.current?.click()}>
-              <Plus />
+              <CloudUpload />
               Add files or drop them here
             </button>
             <p>
@@ -637,14 +692,25 @@ export function Workbench({
         {organize && (
           <>
             <div className="row">
-              {choices([
-                "Pages",
-                "Crop",
-                "Resize",
-                "Page numbers",
-                "Watermark",
-              ])}
-              {selection}
+              {directCrop ? (
+                <>
+                  {ranges}
+                  <button onClick={() => V(String(index + 1))}>
+                    Current page
+                  </button>
+                  <button onClick={() => V("1-" + n)}>All pages</button>
+                  <button onClick={() => H([0, 0, 0, 0])}>Reset margins</button>
+                </>
+              ) : (
+                choices([
+                  "Pages",
+                  "Crop",
+                  "Resize",
+                  "Page numbers",
+                  "Watermark",
+                ])
+              )}
+              {!directCrop && selection}
             </div>
             {!adjustable && (
               <div className="row">
@@ -713,7 +779,7 @@ export function Workbench({
               </div>
             )}
             {mode === "Crop" && (
-              <div className="row">
+              <div className="row margins">
                 {["Left", "Top", "Right", "Bottom"].map((v, i) => (
                   <label key={v}>
                     {v} %
@@ -775,7 +841,7 @@ export function Workbench({
             )}
           </>
         )}
-        {(organize || merge) && items.length > 0 && (
+        {!directCrop && (organize || merge) && items.length > 0 && (
           <>
             <p>
               Drag the grip to reorder. Select multiple pages to move them
@@ -810,7 +876,7 @@ export function Workbench({
                 disabled={!!invalid}
                 onClick={() => run(zip)}
               >
-                Download ZIP
+                <Download /> Download ZIP
               </button>
             </div>
             {mode === "Ranges" && (
@@ -839,31 +905,120 @@ export function Workbench({
                 ))}
               </div>
             )}
-            {groupsList.map((g, i) => (
-              <div className="groupRow" key={i}>
-                <button
-                  onClick={() =>
-                    run(async () =>
-                      send(
-                        await save(file.bytes, g),
-                        name + "-" + (i + 1) + ".pdf",
-                      ),
-                    )
-                  }
-                >
-                  <Download />
-                  PDF {i + 1}
-                </button>
-                <div className="row">{g.map((p) => view(p, file, 85))}</div>
-              </div>
-            ))}
+            <div className={mode === "Every page" ? "splitGrid" : undefined}>
+              {groupsList.map((g, i) => (
+                <div className="groupRow" key={i}>
+                  <button
+                    onClick={() =>
+                      run(async () =>
+                        send(
+                          await withProperties(
+                            await save(file.bytes, g),
+                            file,
+                            name + "-" + (i + 1),
+                          ),
+                          name + "-" + (i + 1) + ".pdf",
+                        ),
+                      )
+                    }
+                  >
+                    <Download />
+                    PDF {i + 1}
+                  </button>
+                  <div className="row">{g.map((p) => view(p, file, 85))}</div>
+                </div>
+              ))}
+            </div>
           </>
         )}
         {!split && !merge && !organize && (
           <>
-            <div className="row">
-              {convert && choices(formats)}
+            {exp && (
+              <>
+                <div className="exportPreview">
+                  <div className="previewCaption">
+                    <strong>
+                      {visualOutput ||
+                      result?.preview ||
+                      result?.info !== undefined
+                        ? "Output preview"
+                        : "Source preview"}
+                    </strong>
+                    <span>
+                      {groupsList[0]?.length || 0}{" "}
+                      {groupsList[0]?.length === 1 ? "page" : "pages"}
+                    </span>
+                  </div>
+                  <div
+                    className="exportPages"
+                    key={mode + text + Boolean(result)}
+                  >
+                    {invalid ? (
+                      <p>Choose a valid page range.</p>
+                    ) : result?.info !== undefined ? (
+                      <pre>{result.info || "No selectable text found."}</pre>
+                    ) : result && visualOutput ? (
+                      <Output
+                        bytes={result.bytes}
+                        ext={result.ext}
+                        mode={mode}
+                      />
+                    ) : result?.preview ? (
+                      result.preview.pages.map((p, i) => (
+                        <div key={p.id} className="compare">
+                          <div>
+                            Original
+                            {view(groupsList[0][i] ?? pages[0], file, 220)}
+                          </div>
+                          <div>Result{view(p, result.preview, 220)}</div>
+                        </div>
+                      ))
+                    ) : (
+                      groupsList[0]?.map((p) => view(p, file, 240))
+                    )}
+                  </div>
+                </div>
+                <div className="exportLabel">
+                  <strong>File format</strong>
+                  <span>
+                    {mode === "PDF"
+                      ? "Processed in your browser"
+                      : "Processed on the local server"}
+                  </span>
+                </div>
+                <div
+                  className="exportFormats"
+                  role="group"
+                  aria-label="Export format"
+                >
+                  {exportOptions.map(([value, label, Icon]) => (
+                    <button
+                      key={value}
+                      data-format={value}
+                      aria-pressed={value === "PDF" ? !convert : mode === value}
+                      onClick={() => M(value)}
+                    >
+                      <Icon />
+                      {["docx", "xlsx", "pptx", "txt"].includes(value) ? (
+                        <span>
+                          {label.split(" ")[0]}{" "}
+                          <small>{label.split(" ")[1]}</small>
+                        </span>
+                      ) : (
+                        label
+                      )}
+                      {(value === "PDF" ? !convert : mode === value) && (
+                        <Check />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className={exp ? "row exportFields" : "row"}>
+              {!exp && convert && choices(formats)}
               {exp &&
+                !convert &&
                 choices([
                   "PDF",
                   "Flatten annotations",
@@ -873,6 +1028,7 @@ export function Workbench({
               {protect && choices(["Add password", "Save unlocked copy"])}
               {filter &&
                 choices([
+                  "Auto",
                   "Enhanced",
                   "Denoise",
                   "Whiten",
@@ -926,7 +1082,13 @@ export function Workbench({
               </p>
             )}
             {filter && (
-              <div className="row">
+              <div className="row filterSliders">
+                {mode === "Auto" && (
+                  <span className="autoHint">
+                    Auto adjusts lighting and contrast for each page. Use the
+                    sliders to fine-tune the result.
+                  </span>
+                )}
                 <label>
                   Brightness {brightness}
                   <input
@@ -989,11 +1151,14 @@ export function Workbench({
                 Editable text instead of page images
               </label>
             )}
-            {convert && (
+            {convert && (explain[mode] || imageFormats.includes(mode)) && (
               <p>
                 {mode === "docx" && editable
                   ? "Extracts selectable text. Complex layout, images and scanned text are omitted."
-                  : explain[mode]}
+                  : explain[mode] || "One image per selected page."}
+                {imageFormats.includes(mode) &&
+                  groupsList[0]?.length > 1 &&
+                  " Multiple pages download together in a ZIP file."}
               </p>
             )}
             {(raster ||
@@ -1046,32 +1211,51 @@ export function Workbench({
               <p>
                 {compress
                   ? "JPEG compression flattens the selected pages, including text and forms. Choose Lossless to keep vectors."
-                  : "Page backgrounds will be rasterized. Editor objects remain editable. After perspective correction, run OCR again."}
+                  : filter
+                    ? "The local server rasterizes page backgrounds. Editor objects stay editable."
+                    : "Page backgrounds will be rasterized. Editor objects remain editable. After perspective correction, run OCR again."}
               </p>
             )}
           </>
         )}
         {((!organize && !split && !merge) || adjustable) && (
           <>
-            <div className="row">
-              <button
-                disabled={
-                  !!invalid ||
-                  (adjustable && !chosen.length) ||
-                  dpi < 36 ||
-                  dpi > 400
-                }
-                className="primary"
-                onClick={() => run(generate)}
-              >
-                {adjustable || filter || scan
-                  ? "Preview changes"
-                  : convert
-                    ? "Convert files"
-                    : compress
-                      ? "Compress PDF"
-                      : "Prepare PDF"}
-              </button>
+            <div
+              className={
+                directCrop
+                  ? "row cropActions"
+                  : exp
+                    ? "row exportActions"
+                    : "row"
+              }
+            >
+              {!(exp && result) && (
+                <button
+                  disabled={
+                    !!invalid ||
+                    (adjustable && !chosen.length) ||
+                    dpi < 36 ||
+                    dpi > 400
+                  }
+                  className="primary"
+                  onClick={() => run(generate)}
+                >
+                  {adjustable || filter || scan
+                    ? "Preview changes"
+                    : exp && convert
+                      ? "Prepare " +
+                        (mode === "images"
+                          ? "ZIP"
+                          : mode === "jpg"
+                            ? "JPEG"
+                            : mode.toUpperCase())
+                      : convert
+                        ? "Convert files"
+                        : compress
+                          ? "Compress PDF"
+                          : "Prepare PDF"}
+                </button>
+              )}
               {exp && (
                 <button
                   onClick={() =>
@@ -1125,14 +1309,16 @@ export function Workbench({
               )}
             </div>
             {!(
-              (exp && mode === "PDF") ||
+              filter ||
+              exp ||
               (protect && mode === "Save unlocked copy") ||
               ["Page numbers", "Watermark"].includes(mode)
             ) && <p>Uses the local Python server for the selected pages.</p>}
-            {result?.info !== undefined && (
+            {!exp && result?.info !== undefined && (
               <pre>{result.info || "No selectable text found."}</pre>
             )}
-            {result &&
+            {!exp &&
+              result &&
               ["jpg", "png", "webp", "bmp", "svg", "html", "zip"].includes(
                 result.ext,
               ) &&
@@ -1141,12 +1327,13 @@ export function Workbench({
               mode !== "images" && (
                 <Output bytes={result.bytes} ext={result.ext} mode={mode} />
               )}
-            {result?.preview ? (
+            {exp ? null : result?.preview ? (
               <div className="comparisons">
                 {result.preview.pages.map((p, i) =>
                   (filter || compress || scan) && groupsList[0]?.[i] ? (
                     <Compare
                       key={p.id}
+                      filtered={filter}
                       page={groupsList[0][i]}
                       file={file}
                       result={p}
@@ -1168,14 +1355,10 @@ export function Workbench({
                   ),
                 )}
               </div>
-            ) : filter &&
-              live &&
-              groupsList[0]?.[0] &&
-              !busy &&
-              dpi >= 36 &&
-              dpi <= 400 ? (
+            ) : filter && groupsList[0]?.[0] && dpi >= 36 && dpi <= 400 ? (
               <Live
                 key={groupsList[0][0].id}
+                pageNumber={pages.indexOf(groupsList[0][0]) + 1}
                 page={groupsList[0][0]}
                 file={file}
                 sheet={sheet}
@@ -1189,7 +1372,8 @@ export function Workbench({
                 })}
               />
             ) : (
-              !organize && (
+              !organize &&
+              !filter && (
                 <div className="row">{groupsList[0]?.map((p) => view(p))}</div>
               )
             )}

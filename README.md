@@ -1,6 +1,16 @@
-# Folio PDF editor
+<img src="public/folio-180.png" alt="" width="72" height="72">
 
-Install Node 24, Python with pip, and Microsoft Edge for browser tests. From PowerShell in this folder run
+# Folio PDF Editor
+
+Folio is a PDF editor and document scanner built with Next.js, TypeScript and Python. Open a PDF, scan paper pages, or start with a blank document. Edit text overlays, place signatures, organize pages and export a finished copy from the same workspace.
+
+![Folio desktop editor with page thumbnails, document canvas and properties panel](design/editor-desktop.png)
+
+[Mobile preview](design/editor-mobile.png) · [Dark mode](design/dark-desktop.png) · [Design and test report](design/README.md) · [PNG logo](public/folio-512.png)
+
+## Quick start on Windows
+
+Install Node.js 24 and Python with pip. Microsoft Edge is required for the browser tests. In PowerShell, run these commands from the repository root.
 
 ```powershell
 npm.cmd ci
@@ -10,7 +20,15 @@ python -m uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 npm.cmd run dev -- -p 3111
 ```
 
-Open http://localhost:3111. Run `npm.cmd test` in another terminal, then `.venv/Scripts/python.exe backend_test.py`. For production run `npm.cmd run build` then `npm.cmd start`.
+Open [Folio](http://localhost:3111). The Next.js app starts the Python processor when needed. Keep the terminal open while editing. For a local production build, run `npm.cmd run build` followed by `npm.cmd start -- -p 3111`.
+
+## First document
+
+1. Choose **Open PDF**, **New blank PDF** or **Scan document**.
+2. Press **Ctrl+K** to find tools or **Ctrl+F** to search the document.
+3. Choose **Download** to save a PDF, or **Export** for additional output options.
+
+Basic editing and OCR run in the browser. Advanced tools send selected content to the application server. See [file handling](FILE_HANDLING.md) before using a remote installation.
 
 ## Editing
 
@@ -61,7 +79,7 @@ Designed for local use. A remote deployment sends processed pages and supplied p
 
 ## Camera, recognition and navigation
 
-Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Auto-detection favors light paper against a darker background. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
+Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
 
 Use **Scan** for server-side correction of an existing PDF page. Perform perspective changes before OCR. Re-run recognition after Scan. Filters include background whitening, shadow reduction, denoising, enhancement, saturation and sharpness. Choose Preview changes to compare the processed pages before applying.
 
@@ -83,7 +101,14 @@ Run `npm.cmd test` with the editor running on port 3111. In addition, run these 
 .venv/Scripts/python.exe backend_test.py
 .venv/Scripts/python.exe formats_test.py
 .venv/Scripts/python.exe filters_test.py
+.venv/Scripts/python.exe edges_test.py
+node edges.test.mjs
 ```
 
 Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.
 
+## Automatic PDF metadata
+
+Open **Document info → PDF metadata** in the properties panel. Folio keeps existing standard title, author, subject and keyword values when available. Blank titles use the output filename. Automatic metadata adds Folio as creator and producer and updates the modification date. Set **Website URL** to include an optional custom Website property. A bare domain defaults to HTTPS. The URL is saved as data without visiting the site. Some PDF readers hide custom properties. It does not create a link on the page.
+
+Automatic metadata rewrites PDF bytes, which can invalidate certificate signatures. Disable it before downloading an unchanged signed original. Turning it off skips additions. **Export → Remove metadata** strips document-level properties from a separate copy. Run `node metadata.test.mjs` with the editor running to check the output.

@@ -331,6 +331,31 @@ def convert(doc):
     return output.getvalue()
 
 
+def auto_filter(img, gray):
+    """Correct uneven paper lighting and gently stretch low-contrast photos."""
+    import cv2 as cv, numpy as np
+
+    step = max(1, math.ceil(max(gray.shape) / 600))
+    sample = img[::step, ::step]
+    light = gray[::step, ::step]
+    low, high = np.percentile(light, [1, 99])
+    neutral = np.ptp(sample, axis=2) <= 24
+    if np.mean(neutral & (light > 140)) > 0.60:
+        # Only lift shaded paper. Limit gain over dark graphics and photos.
+        if np.mean(neutral & (light >= 248)) > 0.95:
+            return img
+        paper = cv.GaussianBlur(cv.dilate(light, np.ones((13, 13), np.uint8)), (31, 31), 0)
+        divisor = cv.resize(np.clip(paper, 182, 250), gray.shape[::-1])
+        return cv.divide(img, cv.cvtColor(divisor, cv.COLOR_GRAY2RGB), scale=250)
+    if high - low < 12:
+        return img
+    # Restrict black/white point shifts to avoid clipping saturated colors.
+    black = min(12, max(0, low - 5))
+    white = max(230, min(255, high + 5))
+    levels = (np.arange(256) - black) * 255 / (white - black)
+    return cv.LUT(img, np.clip(np.rint(levels), 0, 255).astype(np.uint8))
+
+
 def raster(doc):
     import cv2 as cv, numpy as np
 
@@ -342,26 +367,58 @@ def raster(doc):
         )
         gray = cv.cvtColor(img, cv.COLOR_RGB2GRAY)
         if op == "scan":
-            edges = cv.Canny(cv.GaussianBlur(gray, (5, 5), 0), 40, 135)
-            contours, _ = cv.findContours(
-                cv.dilate(edges, None, iterations=2),
-                cv.RETR_LIST,
-                cv.CHAIN_APPROX_SIMPLE,
+            # Detect on a bounded preview, then warp the full-resolution pixels.
+            ratio = min(1, 1200 / max(gray.shape))
+            small = cv.resize(
+                gray,
+                (max(1, round(pix.width * ratio)), max(1, round(pix.height * ratio))),
+                interpolation=cv.INTER_AREA,
             )
-            found = False
-            for cnt in sorted(contours, key=cv.contourArea, reverse=True)[:15]:
-                if cv.contourArea(cnt) < gray.size * 0.12:
-                    break
-                poly = cv.approxPolyDP(cnt, 0.02 * cv.arcLength(cnt, True), True)
-                if len(poly) != 4 or not cv.isContourConvex(poly):
-                    continue
-                pts = poly.reshape(4, 2).astype("float32")
-                sums = pts.sum(1)
-                diff = np.diff(pts, axis=1).ravel()
-                indices = [sums.argmin(), diff.argmin(), sums.argmax(), diff.argmax()]
-                if len(set(indices)) < 4:
-                    continue
-                src = pts[indices]
+            blurred = cv.GaussianBlur(small, (5, 5), 0)
+            src = None
+            best = 0
+            for lo, hi in [(40, 135), (9, 25)]:
+                edges = cv.Canny(blurred, lo, hi, L2gradient=True)
+                closed = cv.morphologyEx(
+                    edges, cv.MORPH_CLOSE, np.ones((5, 5), np.uint8)
+                )
+                contours, _ = cv.findContours(
+                    closed, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE
+                )
+                for cnt in sorted(contours, key=cv.contourArea, reverse=True)[:32]:
+                    if cv.contourArea(cnt) < small.size * 0.08:
+                        break
+                    hull = cv.convexHull(cnt)
+                    poly = cv.approxPolyDP(hull, 0.018 * cv.arcLength(hull, True), True)
+                    if len(poly) != 4:
+                        continue
+                    area = cv.contourArea(poly)
+                    if area <= best or area > small.size * 0.985:
+                        continue
+                    pts = poly.reshape(4, 2).astype("float32")
+                    if cv.contourArea(poly, oriented=True) < 0:
+                        pts = pts[::-1]
+                    pts = np.roll(pts, -pts.sum(axis=1).argmin(), axis=0)
+                    lengths = np.linalg.norm(np.roll(pts, -1, axis=0) - pts, axis=1)
+                    if lengths.min() < min(small.shape) * 0.09:
+                        continue
+                    # Every proposed side needs sustained support in the edge map.
+                    near = cv.dilate(edges, None, iterations=4)
+                    samples = (
+                        np.linspace(pts, np.roll(pts, -1, axis=0), 48)
+                        .round()
+                        .astype(int)
+                    )
+                    support = (near[samples[:, :, 1], samples[:, :, 0]] > 0).mean(
+                        axis=0
+                    )
+                    if support.min() < 0.65:
+                        continue
+                    best = area
+                    src = pts * np.float32(
+                        [pix.width / small.shape[1], pix.height / small.shape[0]]
+                    )
+            if src is not None:
                 dst = np.float32(
                     [
                         [0, 0],
@@ -373,15 +430,13 @@ def raster(doc):
                 img = cv.warpPerspective(
                     img, cv.getPerspectiveTransform(src, dst), (pix.width, pix.height)
                 )
-                found = True
-                break
-            if not found:
+            else:
                 lines = cv.HoughLinesP(
                     edges,
                     1,
                     np.pi / 1800,
                     70,
-                    minLineLength=pix.width * 0.1,
+                    minLineLength=small.shape[1] * 0.1,
                     maxLineGap=20,
                 )
                 angles = (
@@ -389,7 +444,7 @@ def raster(doc):
                     if lines is None
                     else [
                         math.degrees(math.atan2(y2 - y1, x2 - x1))
-                        for x1, y1, x2, y2 in lines[:, 0, :]
+                        for x1, y1, x2, y2 in lines.reshape(-1, 4)
                         if abs(y2 - y1) < abs(x2 - x1) * 0.35
                     ]
                 )
@@ -408,6 +463,8 @@ def raster(doc):
                 )
         elif op == "filters":
             mode = o["mode"]
+            if mode == "Auto":
+                img = auto_filter(img, gray)
             if mode == "Enhanced":
                 lab = cv.cvtColor(img, cv.COLOR_RGB2LAB)
                 lab[:, :, 0] = cv.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(
@@ -476,7 +533,7 @@ def raster(doc):
         stream = cv.imencode(
             ".jpg" if op == "compress" else ".png",
             img,
-            [cv.IMWRITE_JPEG_QUALITY, quality] if op=="compress" else [],
+            [cv.IMWRITE_JPEG_QUALITY, quality] if op == "compress" else [],
         )[1].tobytes()
         page = out.new_page(width=p.rect.width, height=p.rect.height)
         page.insert_image(page.rect, stream=stream, keep_proportion=False)
@@ -553,4 +610,3 @@ except InputError as error:
     sys.exit("FOLIO: " + str(error))
 except Exception:
     sys.exit("FOLIO: Could not process this file. Check its format and settings.")
-

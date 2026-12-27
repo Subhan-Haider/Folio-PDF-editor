@@ -34,16 +34,6 @@
   max-height: 60dvh;
   margin: auto;
 }
-.capViews {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 28px;
-  align-items: center;
-  justify-items: center;
-  gap: 36px;
-  background: var(--desk);
-  border-radius: 12px;
-}
 .capPhoto {
   position: relative;
   max-width: 100%;
@@ -64,7 +54,7 @@
   position: absolute;
   transform: translate(-50%, -50%);
   background: white;
-  border: 3px solid #2463eb;
+  border: 3px solid #7254ed;
   border-radius: 50%;
   touch-action: none;
   cursor: move;
@@ -88,5 +78,516 @@
   }
   .capPhoto canvas {
     max-height: 36dvh;
+  }
+}
+main dialog.capture {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 24px 80px #10163540;
+}
+.capture::backdrop {
+  backdrop-filter: blur(4px);
+}
+.capture fieldset {
+  padding: 0 22px 22px;
+}
+.capture .capTitle {
+  margin: 0 -22px 22px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.capTitle h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.capTitle h2 svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--active);
+  color: var(--blue);
+}
+.capTitle span,
+.sourceControls label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.capture .capTitle button {
+  background: var(--desk);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.scanSources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 245px;
+  gap: 22px;
+  align-items: center;
+}
+.viewfinder {
+  background: radial-gradient(ellipse at top, #353750, #141627);
+  position: relative;
+  border-radius: 15px;
+  overflow: hidden;
+  height: clamp(240px, 49dvh, 435px);
+  color: white;
+}
+.viewfinder:after {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border: 3px solid #ffffffa6;
+  border-radius: 13px;
+  mask:
+    linear-gradient(
+        to right,
+        white 28px,
+        transparent 28px calc(100% - 28px),
+        white 0
+      )
+      intersect,
+    linear-gradient(white 28px, transparent 28px calc(100% - 28px), white 0);
+  pointer-events: none;
+}
+.capture .viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #101220;
+}
+.cameraHint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  position: absolute;
+  inset: 20px;
+}
+.cameraHint svg {
+  width: 56px;
+  height: 56px;
+  background: #ffffff15;
+  padding: 14px;
+  border-radius: 18px;
+  margin-bottom: 6px;
+  color: #c5b9ff;
+}
+.cameraHint b {
+  font-size: 18px;
+}
+.cameraHint span {
+  max-width: 290px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #d0d1e4;
+}
+.liveBadge {
+  position: absolute;
+  top: 30px;
+  left: 30px;
+  background: #0009;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.liveBadge:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #49e9ae;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.sourceControls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.sourceControls label {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+}
+.sourceControls select {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+.capture .sourceControls button {
+  min-height: 44px;
+  justify-content: center;
+}
+.capture .gallery {
+  border: 1px solid var(--line);
+  color: var(--blue);
+}
+.capture .sourceControls p {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.scanSources[data-review="true"] {
+  display: block;
+}
+.scanSources[data-review="true"] .sourceControls {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.scanSources[data-review="true"] label {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .scanSources {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .viewfinder {
+    height: 34dvh;
+  }
+  .capture fieldset {
+    padding: 0 14px 14px;
+  }
+  .capture .capTitle {
+    padding: 12px 14px;
+    margin: 0 -14px 14px;
+    gap: 6px;
+  }
+  .capTitle span {
+    font-size: 11px;
+  }
+  .capture .capTitle h2 {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .sourceControls label {
+    margin: 0;
+  }
+}
+.viewfinder .liveEdges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: #37efb7;
+  stroke-width: 2.5;
+  fill: #22e8b127;
+}
+.liveEdges circle {
+  fill: white;
+  stroke-width: 2;
+}
+.capture .viewfinder .shutter {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  padding: 4px;
+  box-shadow: 0 2px 10px #0005;
+}
+.capture .shutter svg {
+  width: 100%;
+  height: 100%;
+  background: white;
+  color: #202235;
+  border-radius: 50%;
+  padding: 12px;
+  border: 2px solid #22253b;
+}
+.capture .shutter:active svg {
+  transform: scale(0.91);
+}
+.capture .sourceControls .autoSnap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  margin: 0;
+  padding: 9px 4px;
+  color: var(--ink);
+}
+.autoSnap input {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 720px) {
+  .capture .viewfinder .shutter {
+    width: 46px;
+    height: 46px;
+    bottom: 6px;
+  }
+  .capture .shutter svg {
+    padding: 8px;
+  }
+  .capture .liveBadge {
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+.capture[data-review="true"] fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-bottom: 0;
+}
+.capture[data-review="true"] fieldset > * {
+  grid-column: 1/-1;
+}
+.capture[data-review="true"] .capTitle {
+  margin-bottom: 12px;
+}
+.capture[data-review="true"] .capTitle span {
+  background: var(--desk);
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.capture[data-review="true"] .scanSources {
+  grid-column: 2;
+  grid-row: 2;
+}
+.capture[data-review="true"] .sourceControls button {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.capture[data-review="true"] .sourceControls label {
+  order: -1;
+  margin-right: 6px;
+}
+.capture[data-review="true"] .photoRail {
+  display: flex;
+  grid-column: 1;
+  grid-row: 2;
+  align-items: center;
+  gap: 6px;
+  margin-right: 14px;
+  min-width: 0;
+}
+.photoRail > button {
+  color: var(--muted);
+}
+.photoRail > button:hover {
+  color: #ec4355;
+}
+.photoStrip {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 6px;
+}
+.capture .photoStrip button {
+  flex: none;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 10px 4px 4px;
+}
+.photoStrip img {
+  width: 42px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.capture .photoStrip button.active {
+  border-color: var(--blue);
+  background: var(--active);
+}
+.capViews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+.scanPanel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.panelHeading,
+.filterHeading {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+  height: 42px;
+}
+.panelHeading {
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.panelHeading svg,
+.filterHeading svg {
+  color: var(--blue);
+}
+.panelHeading span {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.scanPanel:last-child .panelHeading span {
+  color: var(--blue);
+  background: var(--active);
+  padding: 4px 9px;
+  border-radius: 7px;
+}
+.scanSurface {
+  height: clamp(210px, 35dvh, 355px);
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(var(--dots) 0.9px, transparent 1px) center/13px
+    13px var(--desk);
+}
+.scanSurface .capPhoto canvas {
+  max-height: calc(clamp(210px, 35dvh, 355px) - 40px);
+  box-shadow: 0 3px 14px #0c123524;
+}
+.capPhoto .corner {
+  box-shadow: 0 1px 4px #15153844;
+  padding: 7px;
+}
+.filterHeading {
+  margin-top: 6px;
+}
+.filterHeading button {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--blue);
+}
+.scanLooks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.capture .scanLooks button {
+  position: relative;
+  flex-direction: column;
+  padding: 4px 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 7px;
+  font-size: 12px;
+}
+.scanLooks img {
+  width: 100%;
+  height: clamp(38px, 6dvh, 60px);
+  object-fit: cover;
+  border-radius: 7px;
+}
+.capture .scanLooks button[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 600;
+}
+.capture .scanLooks svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  background: #6243dc;
+  color: white;
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.capture .reviewActions {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding: 13px 0;
+  margin: 0;
+  z-index: 2;
+}
+.reviewActions button:not(.primary) {
+  font-size: 13px;
+}
+.reviewActions .primary {
+  margin-left: auto;
+  min-width: 145px;
+  justify-content: center;
+}
+@media (max-width: 850px) {
+  .capture[data-review="true"] fieldset {
+    display: block;
+  }
+  .capture[data-review="true"] .photoRail {
+    margin: 10px 0 0;
+  }
+  .capture[data-review="true"] .sourceControls {
+    gap: 6px;
+  }
+}
+@media (max-width: 660px) {
+  .capture[data-review="true"] .sourceControls label {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .capture[data-review="true"] .sourceControls button {
+    flex: auto;
+    justify-content: center;
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .capViews {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .scanSurface {
+    height: 26dvh;
+  }
+  .scanSurface .capPhoto canvas {
+    max-height: calc(26dvh - 40px);
+  }
+  .panelHeading {
+    height: 34px;
+    font-size: 13px;
+  }
+  .scanLooks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .capture .scanLooks button {
+    font-size: 11px;
+  }
+  .capture .reviewActions {
+    gap: 3px;
+    padding: 8px 0;
+  }
+  .reviewActions button:not(.primary) {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    justify-content: center;
+  }
+  .reviewActions .primary {
+    min-width: 115px;
   }
 }

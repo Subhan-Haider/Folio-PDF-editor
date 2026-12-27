@@ -19,6 +19,19 @@ def render(mode, **opts):
 
 
 base = render("Color")
+auto = render("Auto")
+assert auto.mean() > base.mean()
+assert auto.min() < 40
+assert np.any(auto[:, :, 0] != auto[:, :, 2])
+pdf.new_page(width=220, height=210)
+batch = subprocess.check_output(
+    [sys.executable, "-I", "process_pdf.py"],
+    input=json.dumps(dict(op="filters", mode="Auto", brightness=0, contrast=1, dpi=72)).encode()
+    + b"\n" + pdf.tobytes(),
+)
+with fitz.open(stream=batch, filetype="pdf") as result:
+    assert result[0].get_pixmap().samples == auto.tobytes()
+    assert min(result[1].get_pixmap().samples) == 255
 for mode in ("Enhanced", "Denoise", "Whiten", "Reduce shadows"):
     out = render(mode)
     assert np.any(out != base)

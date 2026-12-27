@@ -16,11 +16,7 @@ import {
 export function Brand() {
   return (
     <strong>
-      <svg className="brand" viewBox="0 0 36 36" aria-hidden="true">
-        <rect width="36" height="36" rx="10" fill="#6545eb" />
-        <path fill="white" d="M8 10Q8 7 11 7H29L24 13H8Z M8 16H24L19 22H8Z" />
-        <path fill="#c4b7ff" d="M8 25H16L12 30H8Z" />
-      </svg>
+      <img className="brand" src="/folio.svg" width="35" height="35" alt="" />
       Folio
     </strong>
   );

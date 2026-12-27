@@ -1,9 +1,40 @@
 "use client";
-import { useRef, useEffect, useState } from "react";
-import { Camera, ImagePlus, Trash2, X, RotateCw } from "lucide-react";
+import { useRef, useEffect, useEffectEvent, useMemo, useState } from "react";
+import {
+  Camera,
+  ImagePlus,
+  Trash2,
+  X,
+  RotateCw,
+  ScanLine,
+  CameraOff,
+  Crop,
+  Eye,
+  Check,
+  Maximize,
+  Layers,
+  SlidersHorizontal,
+  FilePlus,
+} from "lucide-react";
 import "./capture.css";
+import { detect } from "./edges";
 type Point = { x: number; y: number };
-type Shot = { image: HTMLCanvasElement; points: Point[]; mode: string };
+const looks = [
+  "Auto",
+  "Original",
+  "Vivid",
+  "Grayscale",
+  "Black & white",
+  "Whiten",
+] as const;
+type Look = (typeof looks)[number];
+type Shot = {
+  filter: Look;
+  image: HTMLCanvasElement;
+  points: Point[];
+  mode: string;
+  missed?: boolean;
+};
 const full = () => [
   { x: 0, y: 0 },
   { x: 1, y: 0 },
@@ -16,6 +47,17 @@ function canvas(w: number, h: number) {
   c.height = Math.max(1, Math.round(h));
   return c;
 }
+function PhotoThumb({ image }: { image: HTMLCanvasElement }) {
+  const url = useMemo(() => {
+    const thumb = canvas(88, 68);
+    const scale = Math.max(88 / image.width, 68 / image.height);
+    const w = image.width * scale,
+      h = image.height * scale;
+    thumb.getContext("2d")!.drawImage(image, (88 - w) / 2, (68 - h) / 2, w, h);
+    return thumb.toDataURL("image/jpeg");
+  }, [image]);
+  return <img src={url} alt="" />;
+}
 function valid(p: Point[]) {
   return p.every((a, i) => {
     const b = p[(i + 1) % 4],
@@ -23,36 +65,9 @@ function valid(p: Point[]) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0.003;
   });
 }
-// Detect a light sheet against a darker border using diagonal extrema.
 function edges(c: HTMLCanvasElement) {
-  const s = canvas(180, 180),
-    ctx = s.getContext("2d")!;
-  ctx.drawImage(c, 0, 0, 180, 180);
-  const d = ctx.getImageData(0, 0, 180, 180).data;
-  const lum = (i: number) => (d[i * 4] + 2 * d[i * 4 + 1] + d[i * 4 + 2]) / 4;
-  let sum = 0;
-  for (let i = 0; i < 180; i++)
-    sum += lum(i) + lum(32220 + i) + lum(i * 180) + lum(i * 180 + 179);
-  const threshold = Math.max(135, sum / 720 + 35),
-    scores = [-Infinity, -Infinity, -Infinity, -Infinity],
-    points = full();
-  for (let i = 0; i < 32400; i++) {
-    if (lum(i) < threshold) continue;
-    const x = (i % 180) / 179,
-      y = Math.floor(i / 180) / 179;
-    [-x - y, x - y, x + y, y - x].forEach((v, j) => {
-      if (v > scores[j]) {
-        scores[j] = v;
-        points[j] = { x, y };
-      }
-    });
-  }
-  return valid(points) &&
-    scores.every(Number.isFinite) &&
-    points[2].x - points[0].x > 0.18 &&
-    points[2].y - points[0].y > 0.18
-    ? points
-    : full();
+  const points = detect(c);
+  return points && valid(points) ? points : undefined;
 }
 // Inverse projective map from output unit square to the four source corners.
 function correct({ image, points, mode }: Shot, limit: number) {
@@ -115,21 +130,75 @@ function correct({ image, points, mode }: Shot, limit: number) {
           (1 - fy) * ((1 - fx) * data[q] + fx * data[q + t]) +
           fy * ((1 - fx) * data[q + r] + fx * data[q + r + t]);
       }
-      if (mode === "Receipt") {
-        const value =
-          (pixels.data[offset] +
-            pixels.data[offset + 1] * 2 +
-            pixels.data[offset + 2]) /
-          4;
-        pixels.data[offset] =
-          pixels.data[offset + 1] =
-          pixels.data[offset + 2] =
-            value * 1.35 - 36;
-      }
       pixels.data[offset + 3] = 255;
     }
   ctx.putImageData(pixels, 0, 0);
   return out;
+}
+// Measure the cropped paper, excluding the desk and any camera letterboxing.
+function scanLevels(image: HTMLCanvasElement) {
+  const sample = canvas(120, 120);
+  const ctx = sample.getContext("2d")!;
+  ctx.drawImage(image, 0, 0, 120, 120);
+  const data = ctx.getImageData(0, 0, 120, 120).data;
+  const histogram = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4)
+    histogram[(data[i] + 2 * data[i + 1] + data[i + 2]) >> 2]++;
+  function percentile(fraction: number) {
+    let count = 0;
+    for (let i = 0; i < 256; i++) {
+      count += histogram[i];
+      if (count >= fraction * 14400) return i;
+    }
+    return 255;
+  }
+  const black = Math.min(32, percentile(0.02)),
+    white = Math.max(180, percentile(0.94));
+  return {
+    black,
+    white,
+    threshold: (white + Math.min(110, percentile(0.08))) / 2,
+  };
+}
+function applyLook(
+  image: HTMLCanvasElement,
+  look: Look,
+  mode: string,
+  levels: ReturnType<typeof scanLevels>,
+) {
+  if (look === "Original") return image;
+  const ctx = image.getContext("2d")!;
+  const pixels = ctx.getImageData(0, 0, image.width, image.height),
+    d = pixels.data;
+  const { black, white, threshold } = levels;
+  for (let i = 0; i < d.length; i += 4) {
+    const gray = (d[i] + 2 * d[i + 1] + d[i + 2]) / 4;
+    for (let j = i; j < i + 3; j++) {
+      const v = d[j];
+      switch (look) {
+        case "Auto":
+          d[j] =
+            mode === "Receipt"
+              ? gray * 1.35 - 36
+              : ((v - black) * 255) / (white - black);
+          break;
+        case "Vivid":
+          d[j] = (v - gray) * 1.32 + gray * 1.1 - 12;
+          break;
+        case "Grayscale":
+          d[j] = gray;
+          break;
+        case "Black & white":
+          d[j] = gray >= threshold ? 255 : 0;
+          break;
+        case "Whiten":
+          d[j] = v + Math.max(0, gray - 120) * 0.55;
+          break;
+      }
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return image;
 }
 export function Capture({
   submit,
@@ -151,27 +220,164 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const [connecting, pending] = useState(false);
+  const reviewing = !!shot && !live && !connecting;
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const current = strip.current?.querySelector<HTMLElement>(
+      '[aria-pressed="true"]',
+    );
+    if (current && strip.current)
+      strip.current.scrollLeft =
+        current.offsetLeft -
+        (strip.current.clientWidth - current.offsetWidth) / 2;
+  }, [index, reviewing]);
+  const [samples, setSamples] = useState<string[]>([]);
+  const [automatic, setAutomatic] = useState(false);
+  const [outline, showOutline] = useState<{
+    points: Point[];
+    w: number;
+    h: number;
+    progress: number;
+  }>();
+  function captureFrame(points?: Point[]) {
+    if (!stream.current || !video.current || busy || shots.length >= 12) return;
+    run("Capturing…", async () => add([take(video.current!, points)]));
+  }
+  const snapStable = useEffectEvent((points: Point[]) => captureFrame(points));
+  useEffect(() => {
+    if (!live) return;
+    const feed = video.current!;
+    const frame = canvas(1, 1);
+    const context = frame.getContext("2d")!;
+    let anchor: Point[] | undefined,
+      since = 0,
+      previous = 0,
+      time = -1;
+    const timer = window.setInterval(() => {
+      const w = feed.videoWidth,
+        h = feed.videoHeight,
+        now = performance.now();
+      if (
+        document.hidden ||
+        !w ||
+        !h ||
+        feed.readyState < 2 ||
+        feed.currentTime === time
+      ) {
+        if (now - previous > 450) {
+          anchor = undefined;
+          showOutline(undefined);
+        }
+        return;
+      }
+      time = feed.currentTime;
+      if (now - previous > 450) anchor = undefined;
+      previous = now;
+      const scale = Math.min(1, 360 / Math.max(w, h));
+      const width = Math.round(w * scale),
+        height = Math.round(h * scale);
+      if (frame.width !== width || frame.height !== height) {
+        frame.width = width;
+        frame.height = height;
+        anchor = undefined;
+      }
+      context.drawImage(feed, 0, 0, width, height);
+      const points = edges(frame);
+      if (!points) {
+        anchor = undefined;
+        showOutline(undefined);
+        return;
+      }
+      // Compare to the first steady frame so a slow pan cannot trigger a shot.
+      const base = anchor;
+      if (
+        !base ||
+        points.some(
+          (p, i) => Math.hypot(p.x - base[i].x, p.y - base[i].y) > 0.022,
+        )
+      ) {
+        anchor = points;
+        since = now;
+      }
+      const progress = automatic ? Math.min(1, (now - since) / 1300) : 0;
+      showOutline({ points, w, h, progress });
+      if (progress === 1) snapStable(points);
+    }, 150);
+    return () => clearInterval(timer);
+  }, [live, automatic, mode]);
+  const request = useRef(0);
+  const [devices, list] = useState<MediaDeviceInfo[]>([]);
+  const [device, select] = useState("");
+
+  const [hint, notify] = useState("Allow camera access to see a live preview.");
   function stop() {
+    showOutline(undefined);
+    request.current++;
+    pending(false);
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     L(false);
   }
+  async function refresh() {
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      list(all.filter((d) => d.kind === "videoinput"));
+    } catch {
+      list([]);
+    }
+  }
   useEffect(() => {
     dialog.current!.showModal();
+    const id = request.current;
+    const media = navigator.mediaDevices;
+    if (!media?.getUserMedia)
+      notify("Camera access requires HTTPS or localhost.");
+    else {
+      refresh();
+      media.addEventListener?.("devicechange", refresh);
+      navigator.permissions
+        ?.query({ name: "camera" as PermissionName })
+        .then((permission) => {
+          if (id !== request.current) return;
+          if (permission.state === "granted") start();
+          if (permission.state === "denied")
+            notify(
+              "Camera access is blocked. Allow it in browser settings or choose a photo.",
+            );
+        })
+        .catch(() => {});
+    }
     return () => {
+      request.current++;
+      media?.removeEventListener?.("devicechange", refresh);
       stream.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
   useEffect(() => {
-    if (!shot || live) return;
+    if (!shot || live || connecting) return;
     const draw = (c: HTMLCanvasElement, image: HTMLCanvasElement) => {
       c.width = image.width;
       c.height = image.height;
       c.getContext("2d")!.drawImage(image, 0, 0);
     };
     draw(original.current!, shot.image);
-    draw(preview.current!, correct(shot, 540));
-  }, [shot, live]);
+    const crop = correct(shot, 540),
+      levels = scanLevels(crop);
+    setSamples(
+      looks.map((look) => {
+        const thumb = canvas(132, 76);
+        const scale = Math.max(132 / crop.width, 76 / crop.height);
+        const w = crop.width * scale,
+          h = crop.height * scale;
+        thumb
+          .getContext("2d")!
+          .drawImage(crop, (132 - w) / 2, (76 - h) / 2, w, h);
+        return applyLook(thumb, look, shot.mode, levels).toDataURL();
+      }),
+    );
+    draw(preview.current!, applyLook(crop, shot.filter, shot.mode, levels));
+  }, [shot, live, connecting]);
   function change(p: Partial<Shot>) {
     set(shots.map((s, i) => (i === index ? { ...s, ...p } : s)));
   }
@@ -186,33 +392,63 @@ export function Capture({
       B("");
     }
   }
-  function start() {
+  function start(camera = "") {
+    stop();
+    const id = request.current;
     E("");
     if (!navigator.mediaDevices?.getUserMedia) {
       E("Camera requires HTTPS or localhost. You can upload photos here.");
       return;
     }
+    pending(true);
     navigator.mediaDevices
       .getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 2400 } },
+        video: {
+          ...(camera
+            ? { deviceId: { exact: camera } }
+            : { facingMode: { ideal: "environment" } }),
+          width: { ideal: 2400 },
+        },
       })
       .then(async (s) => {
-        if (!video.current || stream.current) {
+        if (id !== request.current || !video.current || stream.current) {
           s.getTracks().forEach((t) => t.stop());
           return;
         }
         stream.current = s;
+        const track = s.getVideoTracks()[0];
+        select(track.getSettings().deviceId || "");
+        refresh();
+        track.onended = () => {
+          if (id === request.current) {
+            stop();
+            notify("Camera disconnected. Reconnect it or choose a photo.");
+          }
+        };
         video.current.srcObject = s;
-        L(true);
         await video.current.play();
+        if (id === request.current) {
+          pending(false);
+          L(true);
+        }
       })
-      .catch(() => {
+      .catch((e) => {
+        if (id !== request.current) return;
         stop();
-        E("Camera unavailable. Check permissions or upload photos.");
+        notify(
+          e.name === "NotFoundError"
+            ? "No camera found. Connect a camera or choose a photo."
+            : e.name === "NotAllowedError"
+              ? "Camera access is blocked. Allow it in browser settings or choose a photo."
+              : "Camera unavailable. Check other camera apps or choose a photo.",
+        );
       });
   }
-  function take(img: ImageBitmap | HTMLVideoElement) {
+  function take(
+    img: ImageBitmap | HTMLVideoElement,
+    livePoints?: Point[],
+  ): Shot {
     const w = img instanceof HTMLVideoElement ? img.videoWidth : img.width,
       h = img instanceof HTMLVideoElement ? img.videoHeight : img.height;
     if (!w || !h) throw Error("Wait for the live image before capturing.");
@@ -222,7 +458,14 @@ export function Capture({
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    return { image: c, mode, points: edges(c) };
+    const detected = livePoints ?? edges(c);
+    return {
+      image: c,
+      mode,
+      filter: "Auto",
+      points: detected ?? full(),
+      missed: !detected,
+    };
   }
   function add(batch: Shot[]) {
     stop();
@@ -244,13 +487,18 @@ export function Capture({
     const points = shot.points.map((p, j) =>
       i === j ? { x: clamp(x), y: clamp(y) } : p,
     );
-    if (valid(points)) change({ points });
+    if (valid(points)) change({ points, missed: false });
   }
   async function finish() {
     const files: File[] = [];
     for (const [i, s] of shots.entries()) {
       B("Correcting photo " + (i + 1) + " of " + shots.length);
-      const out = correct(s, 2400),
+      const out = applyLook(
+          correct(s, 2400),
+          s.filter,
+          s.mode,
+          scanLevels(correct(s, 540)),
+        ),
         count = s.mode === "Book spread" ? 2 : 1;
       for (let j = 0; j < count; j++) {
         const page = canvas(out.width / count, out.height);
@@ -275,6 +523,7 @@ export function Capture({
     <dialog
       aria-label="Scan pages"
       className="capture"
+      data-review={reviewing}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
@@ -282,8 +531,12 @@ export function Capture({
       }}
     >
       <fieldset disabled={!!busy}>
-        <div className="capRow">
-          <h2>Scan pages</h2>
+        <div className="capRow capTitle">
+          <h2>
+            <ScanLine />
+            {reviewing ? "Review scans" : "Scan pages"}
+          </h2>
+          <span>{shots.length} / 12 photos</span>
           <button
             style={{ marginLeft: "auto" }}
             aria-label="Close scanner"
@@ -292,83 +545,194 @@ export function Capture({
             <X />
           </button>
         </div>
-        <div className="capRow">
-          <button
-            className="primary"
-            onClick={() =>
-              live
-                ? run("Capturing…", async () => add([take(video.current!)]))
-                : start()
-            }
-            disabled={shots.length >= 12}
-          >
-            <Camera />
-            {live ? "Capture" : "Start camera"}
-          </button>
-          {live ? (
-            <button onClick={stop}>Stop camera</button>
-          ) : (
-            <button onClick={() => input.current?.click()}>
-              <ImagePlus />
-              Upload photos
-            </button>
-          )}
-          <input
-            type="file"
-            hidden
-            multiple
-            accept="image/png,image/jpeg,image/webp"
-            ref={input}
-            onChange={(e) => {
-              const files = Array.from(e.target.files || []);
-              e.target.value = "";
-              if (files.length)
-                run("Reading photos…", async () => {
-                  if (files.length + shots.length > 12)
-                    throw Error("Import up to 12 photos per batch.");
-                  const batch: Shot[] = [];
-                  for (const f of files) {
-                    if (f.size > 30000000)
-                      throw Error("Choose images under 30 MB.");
-                    const img = await createImageBitmap(f);
-                    try {
-                      batch.push(take(img));
-                    } finally {
-                      img.close();
-                    }
-                  }
-                  add(batch);
-                });
-            }}
-          />
-          <select
-            aria-label="Scan mode"
-            value={live ? mode : shot?.mode || mode}
-            onChange={(e) => {
-              choose(e.target.value);
-              if (shot && !live) change({ mode: e.target.value });
-            }}
-          >
-            {["Document", "ID card", "Receipt", "Book spread"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </div>
-        <video hidden={!live} ref={video} muted playsInline />
-        {!live && shot ? (
-          <>
-            <div className="capRow">
-              {shots.map((_, i) => (
+        <div className="scanSources" data-review={reviewing}>
+          <div className="viewfinder" hidden={!!shot && !live && !connecting}>
+            <video hidden={!live} ref={video} muted playsInline />
+            {!live && (
+              <div className="cameraHint" role="status">
+                <Camera />
+                <b>{connecting ? "Connecting…" : "Camera preview"}</b>
+                <span>
+                  {connecting ? "Allow camera access if prompted." : hint}
+                </span>
+              </div>
+            )}
+            {live && (
+              <>
+                {outline && (
+                  <svg
+                    className="liveEdges"
+                    aria-hidden="true"
+                    viewBox={`0 0 ${outline.w} ${outline.h}`}
+                    preserveAspectRatio="xMidYMid meet"
+                  >
+                    <polygon
+                      points={outline.points
+                        .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
+                        .join(" ")}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {outline.points.map((p, i) => (
+                      <circle
+                        key={i}
+                        cx={p.x * outline.w}
+                        cy={p.y * outline.h}
+                        r={Math.max(outline.w, outline.h) * 0.009}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                  </svg>
+                )}
+                <span className="liveBadge" role="status">
+                  {outline
+                    ? automatic
+                      ? "Hold steady"
+                      : "Edges detected"
+                    : "Finding edges…"}
+                </span>
                 <button
-                  className={index === i ? "active" : ""}
-                  key={i}
-                  onClick={() => go(i)}
+                  className="shutter"
+                  aria-label="Take picture"
+                  onClick={() => captureFrame(outline?.points)}
+                  style={{
+                    background: `conic-gradient(#38ebaf ${(outline?.progress ?? 0) * 360}deg,#ffffff73 0deg)`,
+                  }}
                 >
-                  Photo {i + 1}
+                  <Camera />
                 </button>
-              ))}
+              </>
+            )}
+          </div>
+          <div className="sourceControls">
+            {live && devices.length > 1 && (
+              <select
+                aria-label="Camera device"
+                value={device}
+                onChange={(e) => start(e.target.value)}
+              >
+                {devices.map((d, i) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label || "Camera " + (i + 1)}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              className={reviewing ? "outlineBtn" : "primary"}
+              onClick={() => (live ? captureFrame(outline?.points) : start())}
+              disabled={shots.length >= 12 || connecting}
+            >
+              <Camera />
+              {live ? "Capture" : "Start camera"}
+            </button>
+            {live && (
+              <label className="autoSnap">
+                <input
+                  type="checkbox"
+                  checked={automatic}
+                  onChange={(e) => setAutomatic(e.target.checked)}
+                />
+                Auto capture when steady
+              </label>
+            )}
+            {(live || connecting) && (
+              <button
+                onClick={() => {
+                  stop();
+                  notify("Start your camera to resume the preview.");
+                }}
+              >
+                <CameraOff />
+                Stop camera
+              </button>
+            )}
+            <button
+              className="gallery"
+              disabled={shots.length >= 12}
+              onClick={() => {
+                stop();
+                notify("Start your camera to resume the preview.");
+                input.current?.click();
+              }}
+            >
+              <ImagePlus />
+              Choose from gallery
+            </button>
+            <input
+              type="file"
+              hidden
+              multiple
+              accept="image/png,image/jpeg,image/webp"
+              ref={input}
+              onChange={(e) => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = "";
+                if (files.length)
+                  run("Reading photos…", async () => {
+                    if (files.length + shots.length > 12)
+                      throw Error("Import up to 12 photos per batch.");
+                    const batch: Shot[] = [];
+                    for (const f of files) {
+                      if (f.size > 30000000)
+                        throw Error("Choose images under 30 MB.");
+                      const img = await createImageBitmap(f);
+                      try {
+                        batch.push(take(img));
+                      } finally {
+                        img.close();
+                      }
+                    }
+                    add(batch);
+                  });
+              }}
+            />
+            <label>
+              Scan mode
+              <select
+                aria-label="Scan mode"
+                value={live ? mode : shot?.mode || mode}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  if (shot && !live) change({ mode: e.target.value });
+                }}
+              >
+                {["Document", "ID card", "Receipt", "Book spread"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            {!shot && (
+              <p>
+                Choose up to 12 JPG, PNG or WebP photos. Review the crop before
+                adding pages.
+              </p>
+            )}
+          </div>
+        </div>
+        {reviewing && shot ? (
+          <>
+            <div className="photoRail">
+              <div
+                ref={strip}
+                className="photoStrip"
+                role="group"
+                aria-label="Captured photos"
+              >
+                {shots.map((item, i) => (
+                  <button
+                    aria-pressed={index === i}
+                    className={index === i ? "active" : ""}
+                    key={i}
+                    onClick={() => go(i)}
+                  >
+                    <PhotoThumb image={item.image} />
+                    Photo {i + 1}
+                  </button>
+                ))}
+              </div>
               <button
                 aria-label="Remove photo"
+                title="Remove selected photo"
                 onClick={() => {
                   set(shots.filter((_, i) => i !== index));
                   go(Math.max(0, index - 1));
@@ -377,81 +741,142 @@ export function Capture({
                 <Trash2 />
               </button>
             </div>
-            <p>
-              Drag the four corners to outline your page.{" "}
-              {shot.mode === "Book spread"
-                ? "The center line splits two pages."
-                : shot.mode === "Receipt"
-                  ? "Contrast is enhanced in grayscale."
-                  : shot.mode === "ID card"
-                    ? "The crop uses a standard card ratio."
-                    : ""}
-            </p>
+            {shot.missed && (
+              <p role="status">
+                No clear paper outline found. Drag the four corners to adjust
+                the crop or keep the current frame.
+              </p>
+            )}
             <div className="capViews">
-              <div className="capPhoto">
-                <canvas ref={original} />
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                  <polygon
-                    points={shot.points
-                      .map((p) => p.x * 100 + "," + p.y * 100)
-                      .join(" ")}
-                    fill="#3388ff26"
-                    stroke="#2e73ff"
-                    strokeWidth=".6"
-                  />
-                </svg>
-                {shot.points.map((p, i) => (
-                  <button
-                    key={i}
-                    className="corner"
-                    aria-label={"Corner " + (i + 1)}
-                    style={{ left: p.x * 100 + "%", top: p.y * 100 + "%" }}
-                    onPointerDown={(e) =>
-                      e.currentTarget.setPointerCapture(e.pointerId)
-                    }
-                    onPointerMove={(e) => {
-                      if (!e.currentTarget.hasPointerCapture(e.pointerId))
-                        return;
-                      const r = original.current!.getBoundingClientRect();
-                      update(
-                        i,
-                        (e.clientX - r.left) / r.width,
-                        (e.clientY - r.top) / r.height,
-                      );
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key.startsWith("Arrow")) {
-                        e.preventDefault();
-                        update(
-                          i,
-                          p.x +
-                            (e.key === "ArrowLeft"
-                              ? -0.005
-                              : e.key === "ArrowRight"
-                                ? 0.005
-                                : 0),
-                          p.y +
-                            (e.key === "ArrowUp"
-                              ? -0.005
-                              : e.key === "ArrowDown"
-                                ? 0.005
-                                : 0),
-                        );
-                      }
-                    }}
-                  />
-                ))}
+              <div className="scanPanel">
+                <div className="panelHeading">
+                  <Crop />
+                  Adjust crop<span>Drag the corners</span>
+                </div>
+                <div className="scanSurface">
+                  <div className="capPhoto">
+                    <canvas ref={original} />
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <polygon
+                        points={shot.points
+                          .map((p) => p.x * 100 + "," + p.y * 100)
+                          .join(" ")}
+                        fill="#7658ff12"
+                        stroke="#846aff"
+                        strokeWidth=".6"
+                      />
+                    </svg>
+                    {shot.points.map((p, i) => (
+                      <button
+                        key={i}
+                        className="corner"
+                        aria-label={"Corner " + (i + 1)}
+                        style={{ left: p.x * 100 + "%", top: p.y * 100 + "%" }}
+                        onPointerDown={(e) =>
+                          e.currentTarget.setPointerCapture(e.pointerId)
+                        }
+                        onPointerMove={(e) => {
+                          if (!e.currentTarget.hasPointerCapture(e.pointerId))
+                            return;
+                          const r = original.current!.getBoundingClientRect();
+                          update(
+                            i,
+                            (e.clientX - r.left) / r.width,
+                            (e.clientY - r.top) / r.height,
+                          );
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key.startsWith("Arrow")) {
+                            e.preventDefault();
+                            update(
+                              i,
+                              p.x +
+                                (e.key === "ArrowLeft"
+                                  ? -0.005
+                                  : e.key === "ArrowRight"
+                                    ? 0.005
+                                    : 0),
+                              p.y +
+                                (e.key === "ArrowUp"
+                                  ? -0.005
+                                  : e.key === "ArrowDown"
+                                    ? 0.005
+                                    : 0),
+                            );
+                          }
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div className="capPhoto">
-                <canvas aria-label="Corrected preview" ref={preview} />
-                {shot.mode === "Book spread" && <div className="spine" />}
+              <div className="scanPanel">
+                <div className="panelHeading">
+                  <Eye />
+                  Preview
+                  <span>
+                    {shot.mode === "Book spread"
+                      ? "Two pages · "
+                      : shot.mode === "ID card"
+                        ? "Card ratio · "
+                        : shot.mode === "Receipt" && shot.filter === "Auto"
+                          ? "Grayscale · "
+                          : ""}
+                    {shot.filter}
+                  </span>
+                </div>
+                <div className="scanSurface">
+                  <div className="capPhoto">
+                    <canvas aria-label="Corrected preview" ref={preview} />
+                    {shot.mode === "Book spread" && <div className="spine" />}
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="capRow">
-              <button onClick={() => change({ points: edges(shot.image) })}>
+            <div className="filterHeading">
+              <SlidersHorizontal />
+              Filters
+              {shots.length > 1 && (
+                <button
+                  disabled={shots.every((s) => s.filter === shot.filter)}
+                  onClick={() =>
+                    set(shots.map((s) => ({ ...s, filter: shot.filter })))
+                  }
+                >
+                  <Layers />
+                  Apply filter to all
+                </button>
+              )}
+            </div>
+            <div className="scanLooks" role="group" aria-label="Scan filters">
+              {looks.map((look, i) => (
+                <button
+                  key={look}
+                  aria-pressed={shot.filter === look}
+                  onClick={() => change({ filter: look })}
+                >
+                  {samples[i] && <img src={samples[i]} alt="" />}
+                  {shot.filter === look && <Check />}
+                  {look}
+                </button>
+              ))}
+            </div>
+            <div className="capRow reviewActions">
+              <button
+                onClick={() => {
+                  const detected = edges(shot.image);
+                  change(
+                    detected
+                      ? { points: detected, missed: false }
+                      : { missed: true },
+                  );
+                }}
+              >
+                <ScanLine />
                 Detect edges
               </button>
-              <button onClick={() => change({ points: full() })}>
+              <button onClick={() => change({ points: full(), missed: false })}>
+                <Maximize />
                 Full image
               </button>
               <button onClick={rotate}>
@@ -462,18 +887,12 @@ export function Capture({
                 className="primary"
                 onClick={() => run("Adding…", finish)}
               >
+                <FilePlus />
                 Add scans
               </button>
             </div>
           </>
-        ) : (
-          !live && (
-            <p>
-              Capture or upload up to 12 photos. Review each crop before adding
-              pages.
-            </p>
-          )
-        )}
+        ) : null}
         {(busy || error) && <p role="status">{busy || error}</p>}
       </fieldset>
     </dialog>

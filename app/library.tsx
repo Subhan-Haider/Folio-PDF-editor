@@ -239,16 +239,20 @@ export function Library({
       }}
     >
       <div className="benchTitle">
-        <h2>Document navigator</h2>
+        <h2>
+          <Search />
+          Document navigator
+        </h2>
         <button aria-label="Close navigator" disabled={!!busy} onClick={close}>
           <X />
         </button>
       </div>
       <fieldset disabled={!!busy}>
-        <div className="row">
+        <div className="row modeBar">
           {["Search", "OCR", "Bookmarks", "Outline", "Attachments"].map((t) => (
             <button
               className={tab === t ? "active" : ""}
+              aria-pressed={tab === t}
               key={t}
               onClick={() => {
                 Tab(t);
@@ -333,15 +337,21 @@ export function Library({
           </>
         ) : (
           <>
-            <div className="row">
+            <div className="row findBar">
               <Search />
               <input
+                type="search"
+                aria-label="Find text"
                 autoFocus
                 placeholder="Find text"
                 value={query}
                 onChange={(e) => Q(e.target.value)}
               />
-              <small>{visible.length} results</small>
+              {query.trim() && (
+                <small role="status">
+                  {visible.length} {visible.length === 1 ? "result" : "results"}
+                </small>
+              )}
               {full && (
                 <>
                   <button

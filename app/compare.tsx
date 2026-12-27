@@ -14,18 +14,34 @@ type PageView = {
     doc?: Source["doc"],
   ) => React.ReactNode;
 };
-function useWidth(page: Sheet) {
+function useWidth(page: Sheet, filtered = false) {
   const ref = useRef<HTMLDivElement>(null),
-    [width, W] = useState(200);
+    [width, W] = useState(200),
+    [height, setHeight] = useState(490);
   const [w, h] = dims(page);
   useEffect(() => {
     const obs = new ResizeObserver(([r]) => {
       if (r.contentRect.width > 0) W(Math.floor(r.contentRect.width));
     });
     obs.observe(ref.current!);
-    return () => obs.disconnect();
-  }, []);
-  return { ref, width: Math.max(30, Math.min(width, 620, (490 * w) / h)) };
+    function resize() {
+      setHeight(
+        Math.min(
+          490,
+          window.innerHeight * (window.innerWidth < 800 ? 0.26 : 0.55),
+        ),
+      );
+    }
+    if (filtered) {
+      resize();
+      window.addEventListener("resize", resize);
+    }
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [filtered]);
+  return { ref, width: Math.max(30, Math.min(width, 620, (height * w) / h)) };
 }
 export function Compare({
   page,
@@ -33,15 +49,30 @@ export function Compare({
   sheet,
   result,
   doc,
-}: { result: Sheet; doc: Source["doc"] } & PageView) {
-  const [split, S] = useState(50),
-    { ref, width } = useWidth(page);
+  filtered = false,
+}: { result: Sheet; doc: Source["doc"]; filtered?: boolean } & PageView) {
+  const [split, S] = useState(filtered ? 0 : 50),
+    { ref, width } = useWidth(page, filtered);
   return (
     <div className="proof" ref={ref}>
-      <div className="proofRow">
-        <span>Original</span>
-        <span>Result</span>
-      </div>
+      {filtered ? (
+        <div className="filterModes">
+          <button aria-pressed={split === 100} onClick={() => S(100)}>
+            Original
+          </button>
+          <button aria-pressed={split > 0 && split < 100} onClick={() => S(50)}>
+            Compare
+          </button>
+          <button aria-pressed={split === 0} onClick={() => S(0)}>
+            Filtered
+          </button>
+        </div>
+      ) : (
+        <div className="proofRow">
+          <span>Original</span>
+          <span>Result</span>
+        </div>
+      )}
       <div className="proofStack">
         {sheet(page, width, true, file.doc)}
         <div
@@ -53,7 +84,9 @@ export function Compare({
         >
           {sheet(result, width, true, doc)}
         </div>
-        <div className="proofRule" style={{ left: split + "%" }} />
+        {split > 0 && split < 100 && (
+          <div className="proofRule" style={{ left: split + "%" }} />
+        )}
         <input
           type="range"
           aria-label="Compare original and result"
@@ -71,17 +104,26 @@ export function Live({
   file,
   sheet,
   settings,
-}: PageView & { settings: string }) {
+  pageNumber,
+}: PageView & { settings: string; pageNumber: number }) {
   const [draft, D] = useState<{ doc: Source["doc"]; result: Sheet }>(),
-    [status, U] = useState("");
+    [status, U] = useState("Updating…");
+  const source = useRef<Promise<Uint8Array> | null>(null);
   useEffect(() => {
     let stale = false;
+    const controller = new AbortController();
+    U("Updating…");
     const timer = setTimeout(async () => {
-      U("Updating first selected page…");
       try {
-        const src = await save(file.bytes, [{ ...page, marks: [] }]);
+        source.current ??= save(file.bytes, [{ ...page, marks: [] }]);
+        const src = await source.current;
         if (stale) return;
-        const bytes = await processFile(src, "filters", JSON.parse(settings));
+        const bytes = await processFile(
+          src,
+          "filters",
+          JSON.parse(settings),
+          controller.signal,
+        );
         if (stale) return;
         const data = await read(bytes);
         if (stale) {
@@ -91,12 +133,17 @@ export function Live({
         D({ doc: data.doc, result: remap(page, data.pages[0], "filters", []) });
         U("");
       } catch (e) {
-        if (!stale) U(e instanceof Error ? e.message : "Filter preview failed");
+        if (!stale) {
+          source.current = null;
+          D(undefined);
+          U(e instanceof Error ? e.message : "Filter preview failed");
+        }
       }
-    }, 550);
+    }, 180);
     return () => {
       clearTimeout(timer);
       stale = true;
+      controller.abort();
     };
   }, [page, file, settings]);
   useEffect(
@@ -106,13 +153,16 @@ export function Live({
     [draft?.doc],
   );
   return (
-    <>
-      <p role="status">
-        {status ||
-          "First selected page · Use Preview changes to review and apply the full range."}
-      </p>
-      {draft ? <Compare {...{ page, file, sheet, ...draft }} /> : null}
-    </>
+    <div className="liveFilter">
+      <div role="status">
+        Live preview · Page {pageNumber} {status}
+      </div>
+      {draft ? (
+        <Compare filtered {...{ page, file, sheet, ...draft }} />
+      ) : status === "Updating…" ? (
+        <div className="filterLoading">Preparing preview…</div>
+      ) : null}
+    </div>
   );
 }
 export function Crop({

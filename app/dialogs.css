@@ -1,0 +1,630 @@
+main dialog:is(.bench, .composer)::backdrop {
+  background: #12162e65;
+  backdrop-filter: blur(4px);
+}
+main dialog:is(.bench, .composer) {
+  box-shadow:
+    0 20px 80px #10133238,
+    0 4px 16px #15172814;
+}
+main .benchTitle h2,
+main .composer h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: -0.5px;
+}
+main .benchTitle h2 svg,
+main .composer h2 > svg,
+main .bench .dropzone svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 12px;
+  color: var(--blue);
+  background: var(--active);
+}
+main .benchTitle > button,
+main .composer h2 button {
+  margin-left: auto;
+  background: var(--desk);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+main .benchTitle > button:hover,
+main .composer h2 button:hover {
+  background: var(--active);
+  color: var(--blue);
+}
+main .bench.reader {
+  width: min(680px, 96vw);
+}
+main dialog .modeBar {
+  display: flex;
+  gap: 4px;
+  background: var(--desk);
+  padding: 4px;
+  border-radius: 12px;
+  margin: 10px 0 20px;
+  flex-wrap: wrap;
+}
+main .bench .modeBar.row > button,
+main .composer .modeBar button {
+  flex: auto;
+  justify-content: center;
+  border: none;
+  border-radius: 9px;
+  font-size: 13px;
+  min-height: 36px;
+  color: var(--muted);
+}
+main dialog .modeBar button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 5px #17153520;
+  font-weight: 600;
+}
+main .bench .findBar {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 5px 12px;
+  color: var(--muted);
+}
+main .bench .findBar:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--active);
+}
+main .bench .findBar input[type="search"] {
+  flex: 1;
+  min-width: 90px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 15px;
+  padding-inline: 0;
+}
+main .composer:has(.signPad) {
+  width: min(540px, 94vw);
+}
+main .composer .signPad canvas {
+  background:
+    linear-gradient(#d7daeb, #d7daeb) center 76%/88% 1px no-repeat,
+    radial-gradient(#e7e8f4 0.8px, transparent 1px) center/16px 16px white;
+  cursor: crosshair;
+}
+main .signPad button {
+  color: var(--muted);
+  font-size: 13px;
+}
+main .composerActions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+main .composer input[type="file"] {
+  width: 100%;
+  border: 1px dashed var(--blue);
+  border-radius: 10px;
+  padding: 24px 10px;
+  background: var(--desk);
+}
+main .bench[data-task="Merge"] {
+  width: min(780px, 96vw);
+}
+main .bench .dropzone {
+  flex-direction: column;
+  padding: 28px 10px;
+  gap: 10px;
+  background: var(--desk);
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 15px;
+}
+main .bench .dropzone:hover {
+  background: var(--active);
+}
+main .bench .dropzone svg {
+  background: var(--bg);
+  width: 44px;
+  height: 44px;
+}
+main .bench .dropzone + p {
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.6;
+  margin: 14px auto 22px;
+  max-width: 62ch;
+}
+main .bench:is([data-task="Merge"], [data-task="Split"]) .row .primary {
+  margin-left: auto;
+}
+main
+  .bench:is([data-task="Merge"], [data-task="Split"], [data-task="Organize"])
+  :is(.tiles, .groupRow) {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  gap: 14px;
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/14px
+    14px var(--desk);
+}
+main .bench .groupRow > button:first-child {
+  background: var(--bg);
+  color: var(--blue);
+  border: 1px solid var(--line);
+}
+main .bench .groupRow > button:first-child:hover {
+  background: var(--active);
+}
+main .bench .sample {
+  box-shadow:
+    0 2px 6px #1317350d,
+    0 0 0 1px var(--line);
+}
+main .bench button.sample:hover {
+  outline: 2px solid var(--blue);
+}
+main .bench[data-task="Organize"] .row:nth-child(2) {
+  background: var(--desk);
+  padding: 9px;
+  gap: 6px;
+  border-radius: 12px;
+}
+main .bench[data-task="Organize"] .row:nth-child(2) > button:not(:hover) {
+  background: var(--bg);
+}
+main .bench .cropBounds {
+  outline: 2px solid #6749ec;
+  background: #6546ef08;
+}
+main .bench .cropBounds button {
+  border-color: #6749ec;
+  box-shadow: 0 1px 5px #14152e38;
+}
+main .bench .margins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+main .bench .margins label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+}
+main .bench .margins input[type="number"] {
+  width: 100%;
+  color: var(--ink);
+}
+main .bench .cropActions .primary {
+  width: 100%;
+  justify-content: center;
+}
+@media (min-width: 800px) {
+  main .bench[data-task="Crop"] fieldset:has(.cropBounds) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 244px;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 24px;
+    padding-top: 22px;
+  }
+  main .bench[data-task="Crop"] fieldset > .proof:has(.cropBounds) {
+    grid-area: 1/1/5/2;
+    width: 100%;
+    margin: 0;
+  }
+  main .bench[data-task="Crop"] .proof > p {
+    margin-top: 0;
+    font-size: 13px;
+  }
+  main
+    .bench[data-task="Crop"]
+    fieldset
+    > :is(.row:first-child, .margins, .cropActions) {
+    grid-column: 2;
+    align-self: start;
+  }
+  main .bench[data-task="Crop"] fieldset > :not(.row, .proof) {
+    grid-column: 1/-1;
+  }
+  main .bench[data-task="Crop"] .row:first-child {
+    margin-top: 0;
+  }
+  main .bench[data-task="Crop"] .row:first-child :is(label, button) {
+    flex: auto;
+  }
+  main .bench[data-task="Crop"] .margins {
+    padding-block: 18px;
+    border-block: 1px solid var(--line);
+  }
+}
+@media (max-width: 600px) {
+  main dialog .modeBar {
+    gap: 2px;
+  }
+  main .benchTitle h2 {
+    font-size: 16px;
+    gap: 7px;
+  }
+  main .bench .modeBar.row > button,
+  main .composer .modeBar button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  main .bench .row .primary {
+    width: 100%;
+    justify-content: center;
+  }
+  main .bench .groupRow {
+    padding: 8px;
+    gap: 6px;
+  }
+  main .bench .row label {
+    max-width: 100%;
+  }
+  main .bench .row input {
+    min-width: 0;
+  }
+  main .composer {
+    padding: 16px;
+  }
+}
+main .splitGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 12px;
+}
+main .bench[data-task="Split"] .splitGrid .groupRow {
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+}
+main .bench .splitGrid .row {
+  margin: 0;
+}
+main .bench .splitGrid button {
+  width: 100%;
+  justify-content: center;
+}
+main .bench[data-task="Filters"] fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 18px;
+}
+main .bench[data-task="Filters"] fieldset > .row,
+main .bench[data-task="Filters"] fieldset > p {
+  margin: 0;
+}
+main .bench[data-task="Filters"] fieldset > p {
+  font-size: 12px;
+  line-height: 1.5;
+}
+main
+  .bench[data-task="Filters"]
+  fieldset
+  > .row:first-child
+  :is(select, label) {
+  width: 100%;
+}
+main .bench[data-task="Filters"] fieldset > .row:first-child input {
+  flex: 1;
+  min-width: 0;
+}
+main .bench .filterSliders label {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+main .bench .filterSliders input[type="range"] {
+  width: 100%;
+  padding: 0;
+  cursor: pointer;
+}
+main .bench[data-task="Filters"] :is(.liveFilter, .comparisons) {
+  order: -1;
+  background: var(--desk);
+  border-radius: 14px;
+  min-width: 0;
+  align-self: stretch;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.liveFilter [role="status"] {
+  padding: 14px 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+main .bench[data-task="Filters"] .proof {
+  margin: 0;
+  padding: 12px;
+}
+.filterModes {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 4px;
+}
+main .filterModes button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+main .filterModes button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--blue);
+  font-weight: 600;
+}
+.filterLoading {
+  display: grid;
+  place-items: center;
+  min-height: 26vh;
+  color: var(--muted);
+}
+main .bench[data-task="Filters"] .proofStack {
+  box-shadow: 0 2px 10px #14152e16;
+}
+@media (min-width: 800px) {
+  main .bench[data-task="Filters"] fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 275px;
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: 24px;
+  }
+  main .bench[data-task="Filters"] fieldset > * {
+    grid-column: 2;
+    align-self: start;
+  }
+  main .bench[data-task="Filters"] fieldset > :is(.liveFilter, .comparisons) {
+    grid-area: 1/1/6/2;
+    max-height: 70dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 799px) {
+  main .bench[data-task="Filters"] .liveFilter {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+  main .bench[data-task="Filters"] .benchTitle {
+    position: static;
+  }
+  main .bench[data-task="Filters"] .comparisons {
+    max-height: 42dvh;
+    overflow: auto;
+  }
+  main .bench .filterSliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+main .bench[data-task="Export"] {
+  width: min(1000px, 96vw);
+}
+main .bench[data-task="Export"] fieldset {
+  position: relative;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+main .bench[data-task="Export"] fieldset > .row,
+main .bench[data-task="Export"] fieldset > p {
+  margin: 0;
+}
+main .bench[data-task="Export"] fieldset > p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.exportPreview {
+  display: flex;
+  flex-direction: column;
+  background: var(--desk);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.exportLabel,
+.previewCaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+main .bench :is(.exportLabel, .previewCaption) strong {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.25px;
+}
+.previewCaption {
+  padding: 14px 16px;
+  font-size: 13px;
+}
+.exportLabel span,
+.previewCaption span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.exportPages {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 8px 14px 18px;
+  text-align: center;
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/14px
+    14px;
+}
+main .bench .exportPages .row {
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+main .bench .exportPages .sample,
+main .bench .exportPages .compare {
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+  padding: 5px;
+}
+.exportPages img[alt="Converted page"],
+.exportPages .paper {
+  box-shadow: 0 3px 12px #15152d20;
+  max-width: 100%;
+}
+.exportPages img[alt="Converted page"] {
+  width: 100%;
+  max-height: 400px;
+  object-fit: contain;
+}
+.exportPages pre {
+  text-align: left;
+  font-size: 12px;
+}
+.exportPages iframe {
+  width: 100%;
+  height: 360px;
+  background: white;
+}
+.exportFormats {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+main .bench .exportFormats button {
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  position: relative;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-weight: 550;
+  text-align: left;
+}
+main .bench .exportFormats button:last-child {
+  grid-column: 1/-1;
+  min-height: 36px;
+  justify-content: center;
+}
+main .exportFormats button small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  background: none;
+  padding: 0;
+  margin-top: 3px;
+}
+.exportFormats button svg:first-child {
+  width: 19px;
+  height: 19px;
+  color: var(--blue);
+}
+.exportFormats [data-format="PDF"] svg:first-child {
+  color: #ed5262;
+}
+.exportFormats [data-format="docx"] svg:first-child {
+  color: #4286ed;
+}
+.exportFormats [data-format="xlsx"] svg:first-child {
+  color: #16a36f;
+}
+.exportFormats [data-format="pptx"] svg:first-child {
+  color: #e67837;
+}
+main .bench .exportFormats button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.exportFormats button svg:nth-child(2) {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 13px;
+  height: 13px;
+}
+main .bench .exportFields label {
+  flex: 1 1 40%;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+}
+main .bench .exportFields input {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+main .bench .exportFields select {
+  width: 100%;
+}
+main .bench .exportActions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+main .bench .exportActions .primary {
+  order: 2;
+  min-width: 158px;
+  justify-content: center;
+}
+main .bench .exportActions button:not(.primary) {
+  margin-right: auto;
+}
+.exportActions b {
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (min-width: 880px) {
+  main .bench[data-task="Export"] fieldset {
+    padding-right: 38%;
+    min-height: 505px;
+  }
+  .exportPreview {
+    position: absolute;
+    right: 24px;
+    top: 22px;
+    bottom: 22px;
+    width: calc(38% - 48px);
+  }
+}
+@media (max-width: 879px) {
+  .exportPreview {
+    order: 1;
+    max-height: 360px;
+  }
+  main .bench[data-task="Export"] fieldset {
+    padding: 14px;
+    gap: 12px;
+  }
+}
+@media (max-width: 639px) {
+  .exportFormats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  main .bench .exportFormats button {
+    min-height: 38px;
+    padding: 6px 9px;
+  }
+  main .exportFormats button small {
+    display: inline;
+  }
+  main .bench .exportActions .primary {
+    width: auto;
+    min-width: 110px;
+  }
+}
+.filterSliders .autoHint {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

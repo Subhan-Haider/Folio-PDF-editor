@@ -2,6 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import { read, Sheet } from "./engine";
 import { uid, dims, artwork, turn } from "./art";
 export type Source = Awaited<ReturnType<typeof read>> & {
+  properties?: import("./metadata").Properties;
   bytes: Uint8Array;
   name: string;
 };
@@ -18,11 +19,12 @@ export async function processFile(
   bytes: Uint8Array,
   op: string,
   options: Record<string, unknown> = {},
+  signal?: AbortSignal,
 ) {
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(bytes)]));
   form.append("options", JSON.stringify({ ...options, op }));
-  const r = await fetch("/api/process", { method: "POST", body: form });
+  const r = await fetch("/api/process", { method: "POST", body: form, signal });
   if (!r.ok) throw Error((await r.text()).slice(0, 300));
   return new Uint8Array(await r.arrayBuffer());
 }
