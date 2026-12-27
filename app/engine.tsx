@@ -22,10 +22,27 @@ export type Sheet = {
   angle: number;
   marks: Mark[];
 };
-export async function read(bytes: Uint8Array) {
+export async function loadPdf(bytes: Uint8Array, password?: string) {
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-  const doc = await pdf.getDocument({ data: bytes.slice() }).promise;
+  const task = pdf.getDocument({
+    data: bytes.slice(),
+    enableXfa: true,
+    password,
+  });
+  try {
+    return await task.promise;
+  } catch (error) {
+    await task.destroy();
+    throw error;
+  }
+}
+export async function read(bytes: Uint8Array, loaded?: PDFDocumentProxy) {
+  const doc = loaded ?? (await loadPdf(bytes));
+  if (doc.isPureXfa) {
+    await doc.destroy();
+    throw Error("Open this dynamic form separately with Open PDF.");
+  }
   const pages: Sheet[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);

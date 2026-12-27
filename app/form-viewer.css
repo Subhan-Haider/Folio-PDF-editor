@@ -1,0 +1,130 @@
+main dialog.formViewer[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 96vw);
+  height: 95dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: auto;
+  padding: 0;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.formViewer::backdrop {
+  background: #10162a99;
+}
+.formViewer .formActions,
+.formViewer .formNav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+}
+.formActions > svg {
+  color: var(--blue);
+}
+.formActions b {
+  font-size: 15px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.formActions span {
+  margin-right: auto;
+  flex: none;
+  color: var(--blue);
+  background: var(--active);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.formViewer .formNav {
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  padding: 5px;
+}
+.formNav button,
+.formActions button {
+  min-height: 40px;
+  min-width: 40px;
+}
+.formNotice {
+  border-block: 1px solid var(--line);
+  background: var(--active);
+  padding: 9px 16px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.formNotice[role="alert"] {
+  background: #fff4e5;
+  color: #713809;
+}
+.formPane {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--desk);
+}
+.formSheet {
+  background: white;
+  color: black;
+  color-scheme: light;
+  margin: auto;
+  overflow: hidden;
+  box-shadow: 0 3px 16px #13194218;
+  --xfa-unfocused-field-background: linear-gradient(#5647ff1c, #5647ff1c);
+  --xfa-focus-outline: 1.5px solid #5842eb;
+}
+.formSheet > div {
+  transform-origin: top left;
+  font: 12px sans-serif;
+  text-align: left;
+}
+@media (max-width: 680px), (max-height: 500px) {
+  main dialog.formViewer[open] {
+    height: 100dvh;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .formViewer .formActions {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  .formActions > svg,
+  .formActions span {
+    display: none;
+  }
+  .formActions b {
+    margin-right: auto;
+    font-size: 13px;
+  }
+  .formViewer .formActions button {
+    padding: 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .formViewer .formActions button.primary svg {
+    display: none;
+  }
+  .formViewer .formNav {
+    gap: 3px;
+  }
+  .formNotice {
+    font-size: 12px;
+    padding: 6px 10px;
+    max-height: 18dvh;
+    overflow: auto;
+  }
+  .formPane {
+    padding: 6px;
+  }
+}

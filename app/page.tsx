@@ -41,7 +41,8 @@ import { useObjects } from "./objects";
 import { rotateSheet } from "./art";
 import { get, set, del } from "idb-keyval";
 import { Workbench } from "./workbench";
-import { join, source, accept } from "./pipeline";
+import { join, source, openSource, accept, type DynamicForm } from "./pipeline";
+import { FormViewer } from "./form-viewer";
 import { Sort } from "./sort";
 import {
   Camera,
@@ -333,6 +334,7 @@ export default function Editor() {
   function fail(e: unknown) {
     E(e instanceof Error ? e.message : "Unable to process this file");
   }
+  const [form, setForm] = useState<DynamicForm>();
   async function open(f?: File, files?: File[]) {
     if (
       file &&
@@ -350,7 +352,15 @@ export default function Editor() {
         d.addPage([595, 842]);
         const bytes = await d.save();
         data = { ...(await read(bytes)), bytes, name: "Untitled.pdf" };
-      } else data = await source(files || [f]);
+      } else {
+        const result = await openSource(files || [f]);
+        if ("kind" in result) {
+          if (id === seq.current) setForm(result);
+          else await result.doc.destroy();
+          return;
+        }
+        data = result;
+      }
       data.properties = await readProperties(data.doc);
       if (id !== seq.current) {
         data.doc.destroy();
@@ -680,7 +690,7 @@ export default function Editor() {
         over ? "dragging" : "",
       ].join(" ")}
       onDragEnter={(e) => {
-        if (!panel && e.dataTransfer.types.includes("Files")) Over(true);
+        if (!form && !panel && e.dataTransfer.types.includes("Files")) Over(true);
       }}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) Over(false);
@@ -689,7 +699,7 @@ export default function Editor() {
       onDrop={(e) => {
         e.preventDefault();
         Over(false);
-        if (panel) return;
+        if (panel || form) return;
         const files = Array.from(e.dataTransfer.files);
         if (files.length) {
           if (file) launch("Merge", files);
@@ -697,6 +707,15 @@ export default function Editor() {
         }
       }}
     >
+      {form && (
+        <FormViewer
+          form={form}
+          onClose={() => {
+            setForm(undefined);
+            void form.doc.destroy();
+          }}
+        />
+      )}
       <input
         hidden
         type="file"

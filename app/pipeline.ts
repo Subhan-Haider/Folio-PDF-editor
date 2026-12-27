@@ -1,5 +1,5 @@
 import { PDFDocument } from "pdf-lib";
-import { read, Sheet } from "./engine";
+import { loadPdf, read, Sheet } from "./engine";
 import { uid, dims, artwork, turn } from "./art";
 export type Source = Awaited<ReturnType<typeof read>> & {
   properties?: import("./metadata").Properties;
@@ -54,7 +54,27 @@ export async function join(parts: Uint8Array[]) {
   }
   return out.save();
 }
+export type DynamicForm = {
+  kind: "xfa";
+  doc: Source["doc"];
+  name: string;
+  bytes: Uint8Array;
+  password?: string;
+  canFill: boolean;
+};
+
 export async function source(files: File[]): Promise<Source> {
+  const data = await openSource(files);
+  if ("kind" in data) {
+    await data.doc.destroy();
+    throw Error(
+      "Dynamic forms cannot be merged. Use Open PDF to open the form separately.",
+    );
+  }
+  return data;
+}
+
+export async function openSource(files: File[]): Promise<Source | DynamicForm> {
   const parts: Uint8Array[] = [];
   for (const f of files) {
     const ext = f.name.split(".").pop()!.toLowerCase();
@@ -74,16 +94,61 @@ export async function source(files: File[]): Promise<Source> {
     )
       b = await processFile(b, (ext === "tif" ? "tiff" : ext) + "-in");
     else {
-      let encrypted = false;
+      // Resolve dynamic pages before any server unlock or page copying.
+      // Both operations can leave only the Adobe Reader placeholder.
+      let doc: Source["doc"], key: string | undefined;
       try {
-        encrypted = (await PDFDocument.load(b, { ignoreEncryption: true }))
-          .isEncrypted;
-      } catch {
-        if (!f.name.toLowerCase().endsWith(".pdf"))
+        doc = await loadPdf(b);
+      } catch (error) {
+        if (error instanceof Error && error.name === "PasswordException") {
+          key = await password();
+          doc = await loadPdf(b, key);
+        } else if (ext !== "pdf") {
           throw Error("Unsupported file type.");
+        } else throw error;
       }
-      if (encrypted)
-        b = await processFile(b, "unlock", { password: await password() });
+      let keep = false;
+      try {
+        if (doc.isPureXfa) {
+          if (files.length !== 1)
+            throw Error("Open dynamic forms individually with Open PDF.");
+          const flags = await doc.getPermissions();
+          const { PermissionFlag } = await import("pdfjs-dist");
+          keep = true;
+          return {
+            kind: "xfa",
+            doc,
+            name: f.name,
+            bytes: b,
+            password: key,
+            canFill:
+              !flags ||
+              flags.includes(PermissionFlag.FILL_INTERACTIVE_FORMS) ||
+              flags.includes(PermissionFlag.MODIFY_ANNOTATIONS),
+          };
+        }
+        const { info } = await doc.getMetadata();
+        const meta = info as {
+          IsXFAPresent?: boolean;
+          IsAcroFormPresent?: boolean;
+          EncryptFilterName?: string;
+        };
+        if (meta.IsXFAPresent && !meta.IsAcroFormPresent)
+          throw Error(
+            "Folio cannot render this XFA layout. Open the original in Adobe Acrobat Reader.",
+          );
+        if (key || meta.EncryptFilterName) {
+          b = await processFile(b, "unlock", {
+            password: key ?? (await password()),
+          });
+        } else if (files.length === 1) {
+          const data = await read(b, doc);
+          keep = true;
+          return { ...data, name: f.name, bytes: b };
+        }
+      } finally {
+        if (!keep) await doc.destroy();
+      }
     }
     parts.push(b);
   }

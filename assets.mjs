@@ -1,4 +1,8 @@
 import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+copyFileSync(
+  "node_modules/pdfjs-dist/web/pdf_viewer.css",
+  "public/pdf_viewer.css",
+);
 mkdirSync("public/ocr", { recursive: true });
 for (const name of readdirSync("node_modules/tesseract.js-core").filter((n) =>
   n.endsWith("lstm.wasm.js"),

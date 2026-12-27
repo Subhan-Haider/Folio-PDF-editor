@@ -26,6 +26,7 @@
 | **Edit and sign** | Add text, images, highlights, QR codes and fillable fields. Draw, type or upload a signature, then drag it into place. |
 | **Organize** | Merge files, reorder thumbnails, rotate or crop pages, and split a PDF into separate downloads. |
 | **Read and search** | Search selectable text or run OCR on scans in English, Spanish or French. Navigate by page, bookmark or outline. |
+| **Open dynamic forms** | View supported Adobe XFA forms in the web app, fill permitted fields and save a draft copy. |
 | **Export** | Save a PDF, export pages as images, convert to Office formats, extract text or compress a copy. |
 
 Editing and OCR run in your browser. Some tools send documents or selected pages to the application server. Read [File handling](#file-handling) before opening sensitive files on a hosted instance.
@@ -88,7 +89,7 @@ npm.cmd run build
 npm.cmd start -- -p 3111
 ```
 
-The install script copies the PDF.js worker and the Tesseract.js worker, WebAssembly bundles and language data into `public/`. Run `node assets.mjs` after upgrading those dependencies or if installation scripts were disabled.
+The install script copies the PDF.js worker and form stylesheet along with the Tesseract.js worker, WebAssembly bundles and language data into `public/`. Run `node assets.mjs` after upgrading those dependencies or if installation scripts were disabled.
 
 </details>
 
@@ -102,6 +103,17 @@ The install script copies the PDF.js worker and the Tesseract.js worker, WebAsse
 Folio edits objects you add over a page. Existing PDF text and images stay part of the source page. Keep the original and download a separate finished copy.
 
 ## User guide
+
+<details>
+<summary><strong>Dynamic PDF forms that ask for Adobe Reader</strong></summary>
+
+Choose **Open PDF** and select one file. Folio opens supported dynamic XFA forms in a separate browser viewer. Use the arrows to change pages and the zoom buttons to inspect small fields. The original PDF stays intact. **Original** downloads the unchanged file.
+
+If the document allows filling, enter values and choose **Save draft** before closing. Folio reopens the draft in memory and checks edited controls before offering the download. If a value fails that check, the form stays open. XFA drafts are separate from editor autosave, metadata changes and merging.
+
+The viewer does not run embedded form scripts, perform official validation, generate barcodes or verify digital signatures. Calculations, conditional sections and some choices may be incomplete. Editing can invalidate a signature. Use desktop Adobe Acrobat Reader when the issuer requires it, including for [Canada's CIT 0002 form](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/cit0002.html).
+
+</details>
 
 <details>
 <summary><strong>Editing, layers and signatures</strong></summary>
@@ -278,6 +290,7 @@ node flash.test.mjs
 node scan-filters.test.mjs
 node scan-pages.test.mjs
 node metadata.test.mjs
+node xfa.test.mjs
 ```
 
 </details>

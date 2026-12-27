@@ -8,3 +8,4 @@ next-env.d.ts
 .venv/
 __pycache__/
 public/ocr/
+public/pdf_viewer.css
