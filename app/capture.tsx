@@ -1,5 +1,6 @@
 "use client";
 import {
+  type CSSProperties,
   useRef,
   useEffect,
   useEffectEvent,
@@ -200,6 +201,7 @@ export function Capture({
     original = useRef<HTMLCanvasElement>(null),
     preview = useRef<HTMLCanvasElement>(null);
   const [shots, set] = useState<Shot[]>([]),
+    [cameraRatio, setCameraRatio] = useState(3 / 4),
     [index, go] = useState(0),
     [mode, choose] = useState("Document"),
     [busy, B] = useState(""),
@@ -481,11 +483,13 @@ export function Capture({
     L(false);
   }
   async function refresh() {
+    const id = request.current;
     try {
       const all = await navigator.mediaDevices.enumerateDevices();
-      list(all.filter((d) => d.kind === "videoinput"));
+      if (id === request.current)
+        list(all.filter((d) => d.kind === "videoinput"));
     } catch {
-      list([]);
+      if (id === request.current) list([]);
     }
   }
   useEffect(() => {
@@ -495,7 +499,6 @@ export function Capture({
     if (!media?.getUserMedia)
       notify("Camera access requires HTTPS or localhost.");
     else {
-      refresh();
       media.addEventListener?.("devicechange", refresh);
       navigator.permissions
         ?.query({ name: "camera" as PermissionName })
@@ -586,6 +589,9 @@ export function Capture({
       return;
     }
     pending(true);
+    const portrait = matchMedia(
+      "(max-width: 720px) and (orientation: portrait)",
+    ).matches;
     navigator.mediaDevices
       .getUserMedia({
         audio: false,
@@ -593,8 +599,9 @@ export function Capture({
           ...(camera
             ? { deviceId: { exact: camera } }
             : { facingMode: { ideal: "environment" } }),
-          width: { ideal: 3200 },
-          height: { ideal: 2400 },
+          width: { ideal: portrait ? 2400 : 3200 },
+          height: { ideal: portrait ? 3200 : 2400 },
+          ...(portrait && { aspectRatio: { ideal: 3 / 4 } }),
         },
       })
       .then(async (s) => {
@@ -779,7 +786,45 @@ export function Capture({
           <div className="scanSources" data-review={reviewing}>
             <div className="viewfinder" hidden={!!shot && !live && !connecting}>
               <div className="cameraFrame">
-                <video hidden={!live} ref={video} muted playsInline />
+                <div
+                  className="cameraImage"
+                  style={{ "--camera-ratio": cameraRatio } as CSSProperties}
+                >
+                  <video
+                    hidden={!live}
+                    ref={video}
+                    muted
+                    playsInline
+                    onResize={({ currentTarget: feed }) => {
+                      if (feed.videoWidth && feed.videoHeight)
+                        setCameraRatio(feed.videoWidth / feed.videoHeight);
+                    }}
+                  />
+                  {live && outline && (
+                    <svg
+                      className="liveEdges"
+                      aria-hidden="true"
+                      viewBox={`0 0 ${outline.w} ${outline.h}`}
+                      preserveAspectRatio="xMidYMid meet"
+                    >
+                      <polygon
+                        points={outline.points
+                          .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
+                          .join(" ")}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      {outline.points.map((p, i) => (
+                        <circle
+                          key={i}
+                          cx={p.x * outline.w}
+                          cy={p.y * outline.h}
+                          r={Math.max(outline.w, outline.h) * 0.009}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                    </svg>
+                  )}
+                </div>
                 {!live && (
                   <div className="cameraHint" role="status">
                     <Camera />
@@ -790,50 +835,27 @@ export function Capture({
                   </div>
                 )}
                 {live && (
-                  <>
-                    {outline && (
-                      <svg
-                        className="liveEdges"
-                        aria-hidden="true"
-                        viewBox={`0 0 ${outline.w} ${outline.h}`}
-                        preserveAspectRatio="xMidYMid meet"
-                      >
-                        <polygon
-                          points={outline.points
-                            .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
-                            .join(" ")}
-                          vectorEffect="non-scaling-stroke"
-                        />
-                        {outline.points.map((p, i) => (
-                          <circle
-                            key={i}
-                            cx={p.x * outline.w}
-                            cy={p.y * outline.h}
-                            r={Math.max(outline.w, outline.h) * 0.009}
-                            vectorEffect="non-scaling-stroke"
-                          />
-                        ))}
-                      </svg>
-                    )}
-                    <span className="liveBadge" role="status">
-                      {outline
-                        ? automatic
-                          ? "Hold steady"
-                          : Math.hypot(
-                                (outline.points[2].x - outline.points[0].x) *
-                                  outline.w,
-                                (outline.points[2].y - outline.points[0].y) *
-                                  outline.h,
-                              ) <
-                              Math.min(
-                                900,
-                                Math.hypot(outline.w, outline.h) * 0.55,
-                              )
-                            ? "Move closer for finer text"
-                            : "Edges detected"
-                        : "Finding edges…"}
-                    </span>
-                  </>
+                  <span className="liveBadge" role="status">
+                    {outline
+                      ? automatic
+                        ? "Hold steady"
+                        : Math.hypot(
+                              (outline.points[2].x - outline.points[0].x) *
+                                outline.w,
+                              (outline.points[2].y - outline.points[0].y) *
+                                outline.h,
+                            ) <
+                            Math.min(
+                              900,
+                              Math.hypot(outline.w, outline.h) * 0.55,
+                            )
+                          ? "Move closer for finer text"
+                          : "Edges detected"
+                      : "Finding edges…"}
+                  </span>
+                )}
+                {live && shots.length > 0 && (
+                  <span className="liveCount">{shots.length} / 12</span>
                 )}
               </div>
               {live && (

@@ -1,8 +1,10 @@
 .capture :is(.scanModes, .scanSwitch, .previewScan, .inspectScan),
-.capture .devicePicker svg {
+.capture .devicePicker svg,
+.capture .liveCount {
   display: none;
 }
 .capture .cameraFrame,
+.capture .cameraImage,
 .capture .scanNotices,
 .capture .sourceControls .devicePicker {
   display: contents;
@@ -139,7 +141,24 @@
   main .capture .viewfinder:after {
     display: none;
   }
-  main .capture .cameraFrame:after {
+  /* Keep the full sensor frame and its edge overlay in the same box. */
+  main .capture[data-live="true"] .cameraFrame {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    box-shadow: none;
+  }
+  main .capture[data-live="true"] .cameraImage {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    width: min(100cqw, 100cqh * var(--camera-ratio));
+    height: min(100cqh, 100cqw / var(--camera-ratio));
+  }
+  main .capture[data-live="false"] .cameraFrame:after,
+  main .capture[data-live="true"] .cameraImage:after {
     position: absolute;
     inset: 16px;
     border: 3px solid #ffffffa6;
@@ -155,6 +174,11 @@
       linear-gradient(white 28px, transparent 28px calc(100% - 28px), white 0);
     content: "";
     pointer-events: none;
+  }
+  main .capture[data-live="true"] .cameraImage:after {
+    inset: 10px;
+    border-width: 2px;
+    border-radius: 10px;
   }
   main .capture .cameraHint {
     inset: 16px 26px;
@@ -182,7 +206,7 @@
   main .capture .liveBadge {
     left: 50%;
     transform: translateX(-50%);
-    top: 24px;
+    top: 14px;
     padding: 8px 12px;
     white-space: nowrap;
     background: #10111ed9;
@@ -355,8 +379,8 @@
     place-items: center;
     position: absolute;
     z-index: 2;
-    right: calc(var(--edge) + 24px);
-    bottom: 22px;
+    right: 12px;
+    bottom: 12px;
     width: 44px;
     height: 44px;
     background: #1b1e32da;
@@ -373,6 +397,94 @@
     width: 100%;
     height: 100%;
     opacity: 0;
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  /* Keep capture settings and close on one line above the live image. */
+  main .capture[data-live="true"] {
+    & .scanBody {
+      position: relative;
+    }
+    & .capTitle {
+      display: contents;
+    }
+    & .capTitle h2,
+    & .capTitle span {
+      display: none;
+    }
+    & .capTitle button {
+      position: absolute;
+      top: 8px;
+      right: var(--edge);
+      z-index: 3;
+      width: 44px;
+      height: 44px;
+    }
+    /* Reserve the status row so controls never cover the document. */
+    & .cameraFrame {
+      padding-top: 44px;
+    }
+    & .liveBadge {
+      top: 6px;
+      padding: 7px 10px;
+      background: var(--desk);
+    }
+    & .sourceControls .devicePicker {
+      inset: 0 0 auto auto;
+      margin: 0;
+      background: transparent;
+      color: var(--ink);
+    }
+    & .liveCount {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 6px;
+      line-height: 44px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    & .scanSources {
+      grid-template-areas: "flash flash flash" "frame frame frame" "modes modes modes" "gallery take stop";
+      padding-top: 8px;
+      gap: 8px;
+    }
+    & .flashControl {
+      margin-right: 130px;
+    }
+    & .sourceControls .autoSnap {
+      grid-area: flash;
+      justify-self: end;
+      margin-right: 54px;
+    }
+    & .flashChoices {
+      gap: 0;
+    }
+    & .sourceControls .flashChoices button {
+      padding: 2px;
+      min-height: 40px;
+    }
+    & .flashControl:not(:has(.flashChoices)) > div:first-child {
+      gap: 3px;
+    }
+    @media (max-width: 350px) {
+      & .flashControl:has(.flashChoices) > div:first-child {
+        display: none;
+      }
+    }
+    & .scanModes button {
+      height: 54px;
+    }
+    @media (max-height: 720px) {
+      & .scanModes button {
+        height: 44px;
+        font-size: 11px;
+      }
+      & .scanModes svg {
+        display: none;
+      }
+    }
   }
 }
 

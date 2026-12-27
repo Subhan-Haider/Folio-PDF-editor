@@ -18,23 +18,27 @@ try {
   const start = async (kind) => {
     await page.evaluate((kind) => {
       window.events = [];
-      navigator.mediaDevices.getUserMedia = async () => {
+      navigator.mediaDevices.enumerateDevices = async () =>
+        ["mock", "portrait"].map((deviceId) => ({ kind: "videoinput", deviceId }));
+      navigator.mediaDevices.getUserMedia = async ({ video }) => {
+        const deviceId = video.deviceId?.exact || "mock";
         const c = document.createElement("canvas");
-        c.width = 640;
-        c.height = 480;
+        c.width = deviceId === "portrait" ? 360 : 640;
+        c.height = deviceId === "portrait" ? 800 : 480;
         const ctx = c.getContext("2d");
         const stream = c.captureStream(24);
         const track = stream.getVideoTracks()[0];
         let torch = false;
         const paint = () => {
           ctx.fillStyle = "#243046";
-          ctx.fillRect(0, 0, 640, 480);
+          ctx.fillRect(0, 0, c.width, c.height);
           ctx.fillStyle = torch ? "white" : "#bbb";
-          ctx.fillRect(95, 70, 445, 331);
+          if (deviceId === "portrait") ctx.fillRect(32, 160, 296, 480);
+          else ctx.fillRect(95, 70, 445, 331);
         };
         const timer = setInterval(paint, 40);
         track.getCapabilities = () => ({ torch: kind === "torch" });
-        track.getSettings = () => ({ torch, deviceId: "mock" });
+        track.getSettings = () => ({ torch, deviceId });
         track.applyConstraints = async ({ advanced }) => {
           torch = advanced.at(-1).torch;
           window.events.push(torch);
@@ -67,6 +71,27 @@ try {
   };
   await start("unsupported");
   await dialog.getByText("Unavailable on this camera").waitFor();
+  await dialog.getByLabel("Camera device").selectOption("portrait");
+  await page.waitForFunction(() => document.querySelector("video")?.videoHeight === 800);
+  await dialog.locator(".liveEdges polygon").waitFor();
+  for (const [width, height] of [[320, 568], [360, 686], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    const box = (selector) => dialog.locator(selector).boundingBox();
+    const video = await box("video");
+    assert.ok(Math.abs(video.width - video.height * 360 / 800) < 1);
+    assert.deepEqual(await box(".liveEdges"), video);
+    assert.ok((await box(".shutter")).y + 72 <= height);
+    assert.equal(await button("Capture").isVisible(), false);
+    assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth));
+    if (height > width) {
+      assert.ok(video.height > height / 2);
+      for (const selector of [".liveBadge", ".devicePicker"]) {
+        const rect = await box(selector);
+        assert.ok(rect.y + rect.height <= video.y);
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await click("Stop camera");
   await start("torch");
   assert.equal(await button("Off").getAttribute("aria-pressed"), "true");
