@@ -73,6 +73,7 @@ import {
 import "./studio.css";
 import "./dialogs.css";
 import { Ribbon } from "../components/ribbon";
+import "./mobile.css";
 import {
   Properties,
   MetadataSettings,
@@ -359,11 +360,22 @@ export default function Editor() {
     }
   }
   useEffect(() => {
-    if (innerWidth < 960) R(false);
-    if (innerWidth < 680) L(false);
+    const phone = matchMedia("(max-width:679px)");
+    const compact = matchMedia("(max-width:959px)");
+    function adaptPanels() {
+      if (compact.matches) R(false);
+      if (phone.matches) L(false);
+    }
+    adaptPanels();
+    phone.addEventListener("change", adaptPanels);
+    compact.addEventListener("change", adaptPanels);
     const obs = new ResizeObserver(([a]) => W(a.contentRect.width));
     obs.observe(area.current!);
-    return () => obs.disconnect();
+    return () => {
+      obs.disconnect();
+      phone.removeEventListener("change", adaptPanels);
+      compact.removeEventListener("change", adaptPanels);
+    };
   }, []);
   function go(i: number) {
     I(i);
@@ -1044,6 +1056,17 @@ export default function Editor() {
       <section>
         {objects.dialog}
         {objects.floating}
+        {file && (left || right) && (
+          <button
+            className="panelShade"
+            data-properties={right}
+            aria-label="Dismiss panel"
+            onClick={() => {
+              if (innerWidth < 680) L(false);
+              R(false);
+            }}
+          />
+        )}
         {file && left && (
           <aside aria-label="Document pages">
             <div className="sideActions">
@@ -1441,8 +1464,9 @@ export default function Editor() {
         </footer>
       )}
       {file && (
-        <div className="dock">
+        <div className="dock" role="group" aria-label="Quick tools">
           <button
+            aria-pressed={left}
             onClick={() => {
               L(!left);
               R(false);
@@ -1452,6 +1476,7 @@ export default function Editor() {
             Pages
           </button>
           <button
+            aria-pressed={tool === "Text"}
             onClick={() => {
               objects.reset();
               R(false);
@@ -1462,22 +1487,23 @@ export default function Editor() {
             <Type />
             Text
           </button>
-          <button onClick={() => launch("Camera")}>
+          <button className="dockCamera" onClick={() => launch("Camera")}>
             <Camera />
             Capture
           </button>
           <button
+            aria-pressed={right}
             onClick={() => {
               R(!right);
               L(false);
             }}
           >
             <Settings2 />
-            Settings
+            Properties
           </button>
           <button onClick={palette}>
             <Menu />
-            More
+            Tools
           </button>
         </div>
       )}
@@ -1490,7 +1516,7 @@ export default function Editor() {
             T("Select");
           }}
         >
-          {error || busy || "Click the page to place " + tool.toLowerCase()} ×
+          {error || busy || "Tap or click to place " + tool.toLowerCase()} ×
         </button>
       )}
     </main>

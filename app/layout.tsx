@@ -1,5 +1,11 @@
 import "./style.css";
 import "@fontsource-variable/inter";
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+} as const;
 export const metadata = {
   title: "Folio | PDF Editor",
   icons: {

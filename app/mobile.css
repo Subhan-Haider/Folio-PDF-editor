@@ -1,0 +1,520 @@
+main .panelShade,
+.phonePrompt,
+.mobileToolTitle,
+main .commandIcon {
+  display: none;
+}
+main {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+}
+main.landing {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (max-width: 959px) {
+  main
+    .bench[data-task="Crop"]
+    .row
+    label:has(input[aria-label="Page ranges"]) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  main .bench[data-task="Crop"] .row input[aria-label="Page ranges"] {
+    min-width: 0;
+    flex: 1;
+  }
+  main .panelShade[data-properties="true"],
+  main .panelShade {
+    position: absolute;
+    inset: 0;
+    background: #15163438;
+    z-index: 2;
+    border-radius: 0;
+  }
+  main .panelShade[data-properties="true"] {
+    display: block;
+  }
+  main .tools,
+  main .thumbs,
+  main dialog,
+  main .results {
+    overscroll-behavior: contain;
+  }
+  main .bench .cropBounds button {
+    min-height: 0;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    touch-action: none;
+  }
+  main .bench .cropBounds button::after {
+    inset: -10px;
+  }
+  main .floating {
+    scroll-padding-inline: 10px;
+    overscroll-behavior-inline: contain;
+  }
+  main .floating button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  main .floating input {
+    flex: none;
+  }
+  main .bench .proofStack {
+    max-width: 100%;
+  }
+}
+@media (max-width: 679px) {
+  main :is(button, select, label) {
+    touch-action: manipulation;
+  }
+  main.editing header {
+    gap: 2px;
+    padding-inline: 8px;
+    height: 54px;
+  }
+  main.editing header strong {
+    font-size: 0;
+    gap: 0;
+    margin-right: 2px;
+  }
+  main.editing header .docname {
+    max-width: none;
+    min-width: 0;
+    flex: 1;
+    padding: 6px;
+    text-align: left;
+    justify-content: start;
+  }
+  main.editing header .docname b {
+    font-size: 13px;
+  }
+  main.editing header .grow {
+    display: none;
+  }
+  main.editing header button:not(.docname) {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    flex: none;
+    border-radius: 11px;
+  }
+  main.editing header .outlineBtn {
+    border: none;
+  }
+  main.editing header .primary {
+    box-shadow: none;
+  }
+  main .desktopPrompt {
+    display: none;
+  }
+  main .phonePrompt {
+    display: inline;
+  }
+  main .home {
+    padding: 16px;
+  }
+  main .dropbox {
+    outline: none;
+    cursor: pointer;
+    padding: 22px 16px;
+    border-radius: 22px;
+  }
+  main .dropbox h1 {
+    font-size: clamp(23px, 7vw, 30px);
+    letter-spacing: -1px;
+  }
+  main .heroArt {
+    width: clamp(138px, 24dvh, 226px);
+  }
+  main .browse {
+    width: 100%;
+    max-width: 310px;
+    justify-content: center;
+    height: 50px;
+  }
+  main .quick button {
+    min-height: 62px;
+  }
+  main .quick button > svg {
+    color: var(--muted);
+  }
+  main .panelShade {
+    display: block;
+  }
+  main section > aside:not(.tools) {
+    z-index: 3;
+    inset: 0 auto 0 0;
+    box-shadow: 8px 0 30px #1718301c;
+  }
+  main .tools {
+    max-height: 98%;
+    border: 1px solid var(--line);
+    padding: 12px 16px 20px;
+  }
+  main .panelHead {
+    top: -12px;
+    min-height: 48px;
+  }
+  main .panelHead button {
+    width: 44px;
+    height: 44px;
+  }
+  main .ribbon .toolstrip button {
+    font-size: 13px;
+    height: 41px;
+    padding-inline: clamp(5px, 2vw, 10px);
+  }
+  main .ribbon .toolstrip {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  main .ribbon #edit-tools :is(button, label) {
+    min-width: 40px;
+    height: 40px;
+  }
+  main .ribbon .ribbonArrow {
+    width: 36px;
+    height: 36px;
+  }
+  main .ribbon .ribbonArrow:before {
+    position: absolute;
+    content: "";
+    inset: -5px;
+  }
+  main .dock {
+    padding: 4px 4px max(5px, env(safe-area-inset-bottom));
+    background: var(--bg);
+    gap: 2px;
+  }
+  main .dock button {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    border-radius: 12px;
+    padding: 4px 0;
+    gap: 5px;
+    font-size: clamp(10px, 2.8vw, 12px);
+    color: var(--muted);
+  }
+  main .dock button[aria-pressed="true"] {
+    color: var(--blue);
+    background: var(--active);
+    font-weight: 650;
+  }
+  main .dock .dockCamera {
+    color: var(--blue);
+    font-weight: 650;
+    gap: 3px;
+  }
+  main .dock .dockCamera svg {
+    width: 46px;
+    height: 30px;
+    padding: 5px;
+    border-radius: 12px;
+    color: #fff;
+    background: #6243dc;
+  }
+  main footer {
+    height: 46px;
+    padding-inline: 2px;
+  }
+  main footer button {
+    min-height: 40px;
+    min-width: clamp(29px, 9vw, 42px);
+    padding-inline: 4px;
+  }
+  main .tablist {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  main .tablist button {
+    min-height: 38px;
+  }
+  main :is(dialog.bench, dialog.composer, dialog.capture) {
+    width: 100%;
+    max-width: 100%;
+    max-height: 95dvh;
+    border-radius: 20px 20px 0 0;
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    scroll-padding-block: 66px 90px;
+  }
+  main .benchTitle {
+    padding: 10px 14px;
+  }
+  main .benchTitle > button,
+  main .composer h2 button,
+  main .capture .capTitle button {
+    width: 40px;
+    height: 40px;
+    flex: none;
+  }
+  main .bench .row {
+    gap: 8px;
+  }
+  main .bench .row > button,
+  main .bench .row > select,
+  main .bench .row > label {
+    min-height: 42px;
+  }
+  main .bench .row label {
+    min-width: 0;
+  }
+  main .bench .row > label:has(input[aria-label="Page ranges"]) {
+    flex: 1 1 165px;
+  }
+  main .bench .row input[aria-label="Page ranges"] {
+    flex: 1;
+    width: 0;
+    min-width: 85px;
+  }
+  main .bench .row input[type="range"] {
+    min-height: 32px;
+  }
+  main .bench .cropActions {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    padding: 8px 0;
+    z-index: 3;
+  }
+  main .bench .primary,
+  main .composer .primary {
+    min-height: 44px;
+    justify-content: center;
+  }
+  main .bench[data-task="Filters"] .liveFilter {
+    top: 0;
+  }
+  main .bench .modeBar {
+    row-gap: 3px;
+  }
+  main .composer .signPad canvas {
+    min-height: 0;
+  }
+  main .composer .composerActions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  main .capture .corner {
+    touch-action: none;
+  }
+  main .capture .corner:before {
+    inset: -12px;
+  }
+  main .capture .reviewActions button {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  main .capture .scanLooks button {
+    font-size: 11px;
+    min-width: 0;
+    white-space: normal;
+  }
+  main .capture .scanStrength input {
+    height: 38px;
+  }
+  main .capture .sourceControls select {
+    min-height: 42px;
+  }
+  main .capture .sourceControls label {
+    min-width: 0;
+  }
+  main .capture .photoStrip button {
+    min-height: 44px;
+  }
+  main .capture .scanLooks {
+    margin-bottom: 6px;
+  }
+  main .bench.palette {
+    width: 100%;
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+  .mobileToolTitle {
+    display: block;
+    font-weight: 650;
+    font-size: 18px;
+    padding: 18px 16px 4px;
+    outline: none;
+  }
+  main .finder {
+    padding: 8px 14px 12px;
+  }
+  main .finder input {
+    background: var(--desk);
+    padding: 11px;
+    border-radius: 10px;
+  }
+  main .results {
+    max-height: 64dvh;
+    padding: 0 12px 18px;
+  }
+  main .results h3 {
+    margin: 16px 4px 8px;
+  }
+  main .command {
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  main .command button:first-child {
+    justify-content: start;
+    min-height: 54px;
+    font-size: 14px;
+    padding: 6px;
+    gap: 11px;
+  }
+  main .command button:last-child {
+    width: 44px;
+    height: 44px;
+  }
+  main .command .commandIcon {
+    display: block;
+    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    color: var(--blue);
+    background: var(--active);
+  }
+  main .command span {
+    margin-left: auto;
+    text-align: right;
+  }
+  main .keyhelp {
+    display: none;
+  }
+  main .command .keyHint {
+    display: none;
+  }
+  main .ribbon .toolstrip button:nth-child(-n + 4) {
+    flex: 0 0 calc((100% - 48px) / 4);
+    min-width: 0;
+    gap: 5px;
+    padding-inline: 0;
+  }
+  main .ribbon .toolstrip button:nth-child(5) {
+    margin-left: 2px;
+  }
+  main .ribbon .toolstrip button:nth-child(5)::before {
+    display: none;
+  }
+  main .ribbon .toolstrip {
+    scroll-snap-type: x proximity;
+  }
+  main .ribbon .toolstrip button {
+    scroll-snap-align: start;
+  }
+  main .ribbon .toolstrip button:nth-child(-n + 4) {
+    scroll-snap-align: none;
+  }
+  main .ribbon .toolstrip button:first-child {
+    scroll-snap-align: start;
+  }
+}
+@media (pointer: coarse) {
+  main .bench .row input:not([type="range"], [type="checkbox"], [type="radio"]),
+  main .bench .row select,
+  main .tools input[type="text"],
+  main .tools input[type="number"] {
+    font-size: 16px;
+  }
+  main .bench label,
+  main .tools label {
+    min-width: 0;
+  }
+  main .bench .row label input:not([type="range"]) {
+    min-width: 0;
+  }
+  main
+    :is(
+      input:not(
+        [type="range"],
+        [type="checkbox"],
+        [type="radio"],
+        [type="color"]
+      ),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  main.editing header {
+    height: 44px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  main.editing header strong {
+    font-size: 0;
+    gap: 0;
+  }
+  main.editing header button span,
+  main.editing header kbd {
+    display: none;
+  }
+  main.editing header .docname {
+    max-width: 32vw;
+  }
+  main .ribbon .toolstrip,
+  main .ribbon #edit-tools {
+    height: 43px;
+    padding-block: 1px;
+  }
+  main footer {
+    height: 38px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  main .dock {
+    display: none;
+  }
+  main.editing header .launcher {
+    display: flex;
+  }
+  main .benchTitle,
+  main .capture .capTitle {
+    padding-block: 5px;
+  }
+  main .capture .viewfinder {
+    height: 60dvh;
+  }
+  main .capture .scanSources[data-review="false"] {
+    grid-template-columns: minmax(0, 1fr) min(40%, 235px);
+  }
+  main .capture .sourceControls {
+    gap: 4px;
+  }
+  main .capture .sourceControls p {
+    display: none;
+  }
+  main .capture .scanPanel .scanSurface {
+    height: 48dvh;
+  }
+  main .capture .scanSurface .capPhoto canvas {
+    max-height: calc(48dvh - 40px);
+  }
+  main .bench[data-task="Filters"] .liveFilter {
+    position: static;
+  }
+}
+@media (max-height: 670px) and (max-width: 679px) {
+  main .home {
+    padding-block: 10px;
+  }
+  main .heroArt {
+    width: 125px;
+    margin-bottom: 5px;
+  }
+  main .dropbox {
+    padding: 14px;
+  }
+  main .quick button {
+    min-height: 52px;
+    padding-block: 6px;
+  }
+  main .privacy {
+    margin-top: 10px;
+  }
+}

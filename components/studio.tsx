@@ -12,6 +12,31 @@ import {
   ArrowRight,
   Command,
   Keyboard,
+  Camera,
+  Moon,
+  ScanText,
+  Combine,
+  Scissors,
+  LayoutGrid,
+  Crop,
+  Repeat2,
+  Minimize2,
+  SlidersHorizontal,
+  Shield,
+  FileDown,
+  Pencil,
+  Copy,
+  Plus,
+  Download,
+  PenTool,
+  Type,
+  ImagePlus,
+  Highlighter,
+  Layers,
+  Maximize,
+  Undo2,
+  Redo2,
+  type LucideIcon,
 } from "lucide-react";
 export function Brand() {
   return (
@@ -151,7 +176,10 @@ export function Home({
           }}
         >
           <Illustration />
-          <h1>Drop a PDF here</h1>
+          <h1>
+            <span className="desktopPrompt">Drop a PDF here</span>
+            <span className="phonePrompt">Open a document</span>
+          </h1>
           <div className="subline">
             Open a document to edit, sign, or organize pages.
           </div>
@@ -204,6 +232,37 @@ export function Home({
     </div>
   );
 }
+const commandIcons: Record<string, LucideIcon> = {
+  "Open PDF": FolderOpen,
+  "New blank PDF": FilePlus2,
+  Camera,
+  "Toggle theme": Moon,
+  Search,
+  OCR: ScanText,
+  Merge: Combine,
+  Split: Scissors,
+  Organize: LayoutGrid,
+  Crop,
+  Convert: Repeat2,
+  Compress: Minimize2,
+  Scan: ScanLine,
+  Filters: SlidersHorizontal,
+  Protect: Shield,
+  Export: FileDown,
+  "Rename document": Pencil,
+  "Duplicate document": Copy,
+  "New document tab": Plus,
+  "Download PDF": Download,
+  Sign: PenTool,
+  Text: Type,
+  Image: ImagePlus,
+  Highlight: Highlighter,
+  "Properties and layers": Layers,
+  Fullscreen: Maximize,
+  Undo: Undo2,
+  Redo: Redo2,
+  "Merge PDFs": Files,
+};
 export type Action = { name: string; run: () => void; hint?: string };
 export function Commands({
   actions,
@@ -218,7 +277,12 @@ export function Commands({
   const [term, Q] = useState(""),
     [stars, Starred] = useState<string[]>([]);
   useEffect(() => {
-    ref.current?.showModal();
+    const dialog = ref.current!;
+    if (matchMedia("(pointer:coarse)").matches)
+      dialog.querySelector(".mobileToolTitle")?.setAttribute("autofocus", "");
+    dialog.showModal();
+    if (!matchMedia("(pointer:coarse)").matches)
+      dialog.querySelector("input")?.focus();
     try {
       Starred(JSON.parse(localStorage.getItem("folio-stars") || "[]"));
     } catch {}
@@ -252,10 +316,12 @@ export function Commands({
       ref={ref}
       onCancel={close}
     >
+      <div className="mobileToolTitle" tabIndex={-1}>
+        Tools
+      </div>
       <div className="finder">
         <Search />
         <input
-          autoFocus
           placeholder="Find a tool or action"
           aria-label="Find a tool or action"
           value={term}
@@ -295,32 +361,44 @@ export function Commands({
         }}
       >
         {!rows.length && <p>No matching tools. Try a shorter name.</p>}
-        {rows.map((a, i) => (
-          <div key={a.name}>
-            {(!i || rank(rows[i - 1].name) !== rank(a.name)) && (
-              <h3>
-                {
-                  ["Favorites", "Recently used", "Tools & actions"][
-                    rank(a.name)
-                  ]
-                }
-              </h3>
-            )}
-            <div className="command">
-              <button onClick={() => choose(a)}>
-                {a.name}
-                <span>{a.hint}</span>
-              </button>
-              <button
-                title={"Favorite " + a.name}
-                aria-pressed={stars.includes(a.name)}
-                onClick={() => toggle(a.name)}
-              >
-                <Star fill={stars.includes(a.name) ? "currentColor" : "none"} />
-              </button>
+        {rows.map((a, i) => {
+          const Icon = commandIcons[a.name] || Command;
+          return (
+            <div className="commandRow" key={a.name}>
+              {(!i || rank(rows[i - 1].name) !== rank(a.name)) && (
+                <h3>
+                  {
+                    ["Favorites", "Recently used", "Tools & actions"][
+                      rank(a.name)
+                    ]
+                  }
+                </h3>
+              )}
+              <div className="command">
+                <button onClick={() => choose(a)}>
+                  <Icon className="commandIcon" />
+                  {a.name}
+                  <span
+                    className={
+                      a.hint?.startsWith("Ctrl ") ? "keyHint" : undefined
+                    }
+                  >
+                    {a.hint}
+                  </span>
+                </button>
+                <button
+                  title={"Favorite " + a.name}
+                  aria-pressed={stars.includes(a.name)}
+                  onClick={() => toggle(a.name)}
+                >
+                  <Star
+                    fill={stars.includes(a.name) ? "currentColor" : "none"}
+                  />
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="keyhelp">
         <Keyboard />↑ ↓ Navigate · Enter to select · Esc to close

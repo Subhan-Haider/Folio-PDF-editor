@@ -54,7 +54,7 @@ try {
     p.setDefaultTimeout(7000);
     p.on("pageerror", console.log);
     await p.goto("http://localhost:3111");
-    await p.getByText("Drop a PDF here").waitFor();
+    await p.locator(".dropbox h1").waitFor();
     await p.evaluate(() => document.fonts.ready);
     const shot = async (name) => {
       await p.waitForTimeout(450);

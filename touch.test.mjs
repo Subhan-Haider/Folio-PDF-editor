@@ -61,7 +61,7 @@ try {
   await p.getByText("Insert signature").tap();
   await p.locator("article img").nth(1).waitFor();
   await p.locator("main>input[type=file]").nth(1).setInputFiles(image);
-  await p.getByText(/Click the page/).waitFor();
+  await p.getByText(/Tap or click to place/).waitFor();
   await p.locator("article .overlay").tap({ position: { x: 50, y: 70 } });
   await p.locator("article img[alt=Image]").waitFor();
   for (const k of [
