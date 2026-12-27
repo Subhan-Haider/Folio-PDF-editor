@@ -14,7 +14,7 @@ type PageView = {
     doc?: Source["doc"],
   ) => React.ReactNode;
 };
-function useWidth(page: Sheet, filtered = false) {
+function useWidth(page: Sheet, filtered = false, fit = false) {
   const ref = useRef<HTMLDivElement>(null),
     [width, W] = useState(200),
     [height, setHeight] = useState(490);
@@ -22,6 +22,7 @@ function useWidth(page: Sheet, filtered = false) {
   useEffect(() => {
     const obs = new ResizeObserver(([r]) => {
       if (r.contentRect.width > 0) W(Math.floor(r.contentRect.width));
+      if (fit && r.contentRect.height > 0) setHeight(r.contentRect.height);
     });
     obs.observe(ref.current!);
     function resize() {
@@ -32,7 +33,7 @@ function useWidth(page: Sheet, filtered = false) {
         ),
       );
     }
-    if (filtered) {
+    if (filtered && !fit) {
       resize();
       window.addEventListener("resize", resize);
     }
@@ -40,8 +41,16 @@ function useWidth(page: Sheet, filtered = false) {
       obs.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [filtered]);
+  }, [filtered, fit]);
   return { ref, width: Math.max(30, Math.min(width, 620, (height * w) / h)) };
+}
+export function ScanPreview({ page, file, sheet }: PageView) {
+  const { ref, width } = useWidth(page, false, true);
+  return (
+    <div className="proof" ref={ref}>
+      {sheet(page, width, true, file.doc)}
+    </div>
+  );
 }
 export function Compare({
   page,
@@ -50,12 +59,18 @@ export function Compare({
   result,
   doc,
   filtered = false,
-}: { result: Sheet; doc: Source["doc"]; filtered?: boolean } & PageView) {
-  const [split, S] = useState(filtered ? 0 : 50),
-    { ref, width } = useWidth(page, filtered);
+  scan = false,
+}: {
+  result: Sheet;
+  doc: Source["doc"];
+  filtered?: boolean;
+  scan?: boolean;
+} & PageView) {
+  const [split, S] = useState(filtered || scan ? 0 : 50),
+    { ref, width } = useWidth(page, filtered, scan);
   return (
     <div className="proof" ref={ref}>
-      {filtered ? (
+      {filtered || scan ? (
         <div className="filterModes">
           <button aria-pressed={split === 100} onClick={() => S(100)}>
             Original
@@ -64,7 +79,7 @@ export function Compare({
             Compare
           </button>
           <button aria-pressed={split === 0} onClick={() => S(0)}>
-            Filtered
+            {scan ? "Result" : "Filtered"}
           </button>
         </div>
       ) : (

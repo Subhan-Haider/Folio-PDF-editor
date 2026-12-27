@@ -13,6 +13,8 @@ try {
     [25, 252],
     [70, 210],
     [120, 120],
+    [112, 112],
+    [100, 232],
   ];
   const failures = [];
   for (const [i, [bg, fg]] of cases.entries()) {
@@ -39,10 +41,14 @@ try {
         const gray = (n) => "rgb(" + [n, n, n].join(",") + ")";
         ctx.fillStyle = gray(bg);
         ctx.fillRect(0, 0, 640, 480);
+        if (i >= 6) {
+          ctx.fillStyle = "#343945";
+          for (let x = 15; x < 640; x += 52) ctx.fillRect(x, 0, 3, 480);
+        }
         const gradient = ctx.createLinearGradient(30, 0, 620, 0);
         gradient.addColorStop(0, gray(fg));
         gradient.addColorStop(1, gray(i === 4 ? 110 : fg));
-        ctx.fillStyle = gradient;
+        ctx.fillStyle = i === 6 ? "rgb(32,112,192)" : gradient;
         ctx.beginPath();
         points.forEach(([x, y]) => ctx.lineTo(x, y));
         ctx.fill();
@@ -56,13 +62,11 @@ try {
       },
       { bg, fg, points, i },
     );
-    await widget
-      .locator("input")
-      .setInputFiles({
-        name: "sheet.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(url.split(",")[1], "base64"),
-      });
+    await widget.locator("input[type=file]").setInputFiles({
+      name: "sheet.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(url.split(",")[1], "base64"),
+    });
     await widget.getByText("Photo " + (i + 1), { exact: true }).waitFor();
     const got = await widget
       .locator(".corner")

@@ -45,7 +45,7 @@ try {
       image.data.fill(light ? 250 : 5, i, i + 3);
       image.data[i + 3] = 255;
     }
-  await widget.locator("input").setInputFiles([
+  await widget.locator("input[type=file]").setInputFiles([
     {
       name: "page.png",
       mimeType: "image/png",
@@ -57,8 +57,15 @@ try {
   const r = await corner.boundingBox();
   await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
   await p.mouse.down();
+  const lens = widget.locator(".cropLens");
+  await lens.waitFor();
+  assert.ok((await lens.boundingBox()).x > r.x + r.width);
+  const pixels = () => lens.locator("canvas").evaluate((c) => c.toDataURL());
+  const initial = await pixels();
   await p.mouse.move(r.x + 45, r.y + 30, { steps: 6 });
+  assert.notEqual(await pixels(), initial);
   await p.mouse.up();
+  await lens.waitFor({ state: "detached" });
   assert.ok((await corner.boundingBox()).x > r.x + 20);
   await click("Detect edges");
   const preview = widget.locator("canvas").last();

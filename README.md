@@ -57,6 +57,16 @@ Next.js App Router, React, Tailwind and Lucide provide the workspace. app/page.t
 Playwright tests cover basic document workflows, exported signature placement on cropped and rotated pages, history, grouping, layers, clipboard, forms, autosave, emulated mobile touch and insertion. Tests use Microsoft Edge and port 3111. Run on physical devices for stylus and browser-specific behavior.
 
 
+## Phones and tablets
+
+Tap the book button beside the zoom controls for **Reading mode**. Tap the pencil to return to editing. In Single view at 100% zoom or less, swipe sideways to turn pages. Pinch over the text you want to enlarge, then drag to pan.
+
+On a phone in portrait, the bottom bar opens **Pages**, **Text**, **Capture**, **Properties** and **Tools**. Select an object to see its actions, swipe the action bar for more, or adjust opacity in **Properties**. In landscape, use the panel buttons in the editing toolbar.
+
+Open [Scan](design/pdf-scan-mobile.png) to straighten existing PDF pages. All pages are selected by default. Swipe to a page and tap **Current page** or enter a range. Tap **Preview changes**, then [Compare](design/pdf-compare-mobile.png) to drag the divider before applying. Use **Camera or gallery** to add new scans instead.
+
+In the [mobile scanner](design/scan-mobile.png), pick a mode below the camera and use the round shutter or turn on **Auto**. In [Crop](design/crop-mobile.png), drag the corners to adjust the outline. Tap **Preview** to open [Filters](design/review-mobile.png). Use the magnifier to inspect fine print, drag to pan, and tap it again to fit the photo. **Add scans** inserts the reviewed batch.
+
 ## Page and file tools
 
 - Open or drop one or more PDFs, JPGs, PNGs, DOCX, XLSX or PPTX files. Dropping files over an open document starts Merge. The Open button replaces the session.
@@ -79,7 +89,19 @@ Designed for local use. A remote deployment sends processed pages and supplied p
 
 ## Camera, recognition and navigation
 
-Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
+**Choose from gallery** checks each photo separately for a document outline using edge contrast and background colors. On phones, gallery imports open in **Crop**. Check the corners, drag to adjust, or use **Detect edges** to retry. If no outline is found, a new photo keeps its full frame. Tap **Preview** to check the corrected scan and choose a filter.
+
+Under **Flash**, choose **Off** (default), **Stay on** for continuous light during the preview, or **On capture** for a single shot. On capture works with the shutter and automatic capture. Folio uses the camera flash when available or briefly lights the torch before taking the picture. Options depend on the selected camera and browser. Stopping the camera releases the light and resets the choice to Off.
+
+For soft print, try **Clear text** during scan review or in **Filters** for existing PDF pages. Enter the page number to target one page. If letters still blend together, retake the photo with the page filling the frame and the camera focused on the text.
+
+On phones, tap **Capture** in the bottom bar. Keep all four corners visible and move close enough to fill the frame. The scanner tries a higher-resolution [still exposure](https://developer.mozilla.org/en-US/docs/Web/API/ImageCapture/takePhoto) on supported cameras and falls back to the video frame when the crop cannot be matched. Auto capture is optional.
+
+In **Review scans**, choose **Enhance** for fine print on colored documents or **No shadow** for uneven lighting. Swipe the filter strip on phones. Adjust **Strength** and tap **Compare** to see the same crop without the effect. Comparison only changes the preview. **Original** preserves the corrected crop without further color processing or JPEG compression. **Add scans** uses the selected filter on each page.
+
+Camera filters run in the browser. The implementation estimates local paper brightness from light pixels and limits correction on saturated graphics. This follows the local background estimation approach discussed in [Removing Shadows from Images of Documents](https://web.ece.ucsb.edu/~psen/Papers/ACCV16_RemovingShadows.pdf). Sharpening cannot restore missing detail from a small or out-of-focus capture.
+
+Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and limits each image to 3200 pixels on the longest side and 8 megapixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
 
 Use **Scan** for server-side correction of an existing PDF page. Perform perspective changes before OCR. Re-run recognition after Scan. Filters include background whitening, shadow reduction, denoising, enhancement, saturation and sharpness. Choose Preview changes to compare the processed pages before applying.
 
@@ -103,6 +125,9 @@ Run `npm.cmd test` with the editor running on port 3111. In addition, run these 
 .venv/Scripts/python.exe filters_test.py
 .venv/Scripts/python.exe edges_test.py
 node edges.test.mjs
+node mobile.test.mjs
+node live-edges.test.mjs
+node scan-filters.test.mjs
 ```
 
 Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.

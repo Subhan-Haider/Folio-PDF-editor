@@ -1,0 +1,1055 @@
+.capture :is(.scanModes, .scanSwitch, .previewScan, .inspectScan),
+.capture .devicePicker svg,
+.capture .liveCount {
+  display: none;
+}
+.capture .cameraFrame,
+.capture .cameraImage,
+.capture .scanNotices,
+.capture .sourceControls .devicePicker {
+  display: contents;
+}
+
+@media (max-width: 720px), (max-width: 959px) and (max-height: 500px) {
+  main dialog.capture[open] {
+    --edge: clamp(12px, 4vw, 20px);
+    --top: env(safe-area-inset-top);
+    --bottom: max(10px, env(safe-area-inset-bottom));
+    --usable: calc(100dvh - var(--top) - var(--bottom));
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    margin: 0;
+    padding: var(--top) env(safe-area-inset-right) var(--bottom)
+      env(safe-area-inset-left);
+    scroll-padding-block: 60px 72px;
+  }
+  main .capture fieldset {
+    display: block;
+    padding: 0;
+  }
+  main .capture .scanBody {
+    display: flex;
+    flex-direction: column;
+    min-height: var(--usable);
+  }
+  main .capture .capTitle {
+    margin: 0;
+    padding: 6px var(--edge);
+    flex-wrap: nowrap;
+    gap: 9px;
+    background: var(--bg);
+    z-index: 4;
+    position: sticky;
+    top: 0;
+    border: 0;
+  }
+  main .capture .capTitle h2 {
+    font-size: 17px;
+    gap: 9px;
+    letter-spacing: -0.45px;
+  }
+  main .capture .capTitle h2 svg {
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 11px;
+  }
+  main .capture .capTitle span {
+    font-size: 11px;
+    background: var(--desk);
+    color: var(--muted);
+    padding: 5px 8px;
+    border-radius: 16px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  main .capture .capTitle button {
+    width: 42px;
+    height: 42px;
+    flex: none;
+  }
+  main .capture .scanStatus {
+    position: fixed;
+    z-index: 6;
+    top: calc(var(--top) + 60px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90vw;
+    padding: 12px 18px;
+    border-radius: 14px;
+    box-shadow: 0 6px 30px #0004;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    margin: 0;
+  }
+
+  /* Camera */
+  main .capture[data-review="false"] {
+    --bg: #10111e;
+    --desk: #232538;
+    --line: #3b3d50;
+    --active: #342c58;
+    --blue: #c5baff;
+    --ink: #f7f7ff;
+    --muted: #bdc0d7;
+    color: var(--ink);
+    background: var(--bg);
+    color-scheme: dark;
+  }
+  main .capture .scanSources[data-review="false"] {
+    position: relative;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto minmax(200px, 1fr) auto auto;
+    grid-template-areas: "flash steady" "frame frame" "modes modes" "gallery take";
+    gap: 10px;
+    align-items: center;
+    padding: 0 var(--edge) 6px;
+  }
+  main .capture[data-live="true"] .scanSources {
+    grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+    grid-template-areas: "flash flash steady" "frame frame frame" "modes modes modes" "gallery take stop";
+  }
+  main
+    .capture
+    .scanSources[data-review="false"]
+    :is(.viewfinder, .sourceControls) {
+    display: contents;
+  }
+  main .capture .scanSources[data-review="false"] :is(.modePicker, p),
+  main .capture[data-live="true"] .sourceControls .primary {
+    display: none;
+  }
+  main .capture .cameraFrame {
+    display: block;
+    position: relative;
+    grid-area: frame;
+    align-self: stretch;
+    min-height: 0;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #302b54, #191b30 80%);
+    border-radius: 22px;
+    box-shadow: 0 0 0 1px #fff1;
+  }
+  main .capture .viewfinder:after {
+    display: none;
+  }
+  /* Keep the full sensor frame and its edge overlay in the same box. */
+  main .capture[data-live="true"] .cameraFrame {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    box-shadow: none;
+  }
+  main .capture[data-live="true"] .cameraImage {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    width: min(100cqw, 100cqh * var(--camera-ratio));
+    height: min(100cqh, 100cqw / var(--camera-ratio));
+  }
+  main .capture[data-live="false"] .cameraFrame:after,
+  main .capture[data-live="true"] .cameraImage:after {
+    position: absolute;
+    inset: 16px;
+    border: 3px solid #ffffffa6;
+    border-radius: 14px;
+    mask:
+      linear-gradient(
+          to right,
+          white 28px,
+          transparent 28px calc(100% - 28px),
+          white 0
+        )
+        intersect,
+      linear-gradient(white 28px, transparent 28px calc(100% - 28px), white 0);
+    content: "";
+    pointer-events: none;
+  }
+  main .capture[data-live="true"] .cameraImage:after {
+    inset: 10px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+  main .capture .cameraHint {
+    inset: 16px 26px;
+  }
+  main .capture .cameraHint svg {
+    width: 74px;
+    height: 74px;
+    padding: 18px;
+    border-radius: 24px;
+    background: #b0a0ff22;
+    box-shadow:
+      0 0 0 10px #af93ff09,
+      inset 0 0 0 1px #cdc3ff22;
+  }
+  main .capture .cameraHint b {
+    font-size: 20px;
+    letter-spacing: -0.6px;
+  }
+  main .capture .viewfinder video {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    background: #05060b;
+  }
+  main .capture .liveBadge {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 14px;
+    padding: 8px 12px;
+    white-space: nowrap;
+    background: #10111ed9;
+    font-weight: 550;
+  }
+  main .capture .sourceControls .scanModes {
+    display: grid;
+    grid-area: modes;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+  main .capture .scanModes button {
+    flex-direction: column;
+    gap: 5px;
+    height: 60px;
+    font-size: clamp(10px, 3vw, 12px);
+    padding: 0;
+    color: var(--muted);
+    border-radius: 14px;
+  }
+  main .capture .scanModes svg {
+    width: 21px;
+    height: 21px;
+  }
+  main .capture .scanModes [aria-pressed="true"] {
+    background: var(--active);
+    color: #ded7ff;
+    box-shadow: inset 0 0 0 1px #9a85ff55;
+    font-weight: 650;
+  }
+  main .capture .scanSources[data-review="false"] .gallery {
+    grid-area: gallery;
+  }
+  main .capture .stopCamera {
+    grid-area: stop;
+  }
+  main
+    .capture[data-live="false"]
+    .scanSources[data-review="false"]
+    .stopCamera {
+    grid-area: take;
+    background: var(--desk);
+  }
+  main .capture .sourceControls:has(.stopCamera) .primary {
+    display: none;
+  }
+  main .capture .scanSources[data-review="false"] .primary {
+    grid-area: take;
+    background: #704fee;
+  }
+  main
+    .capture[data-live="false"]
+    .scanSources[data-review="false"]
+    :is(.gallery, .primary) {
+    height: 54px;
+    gap: 7px;
+    padding-inline: 4px;
+    font-size: 13px;
+    border-radius: 15px;
+    color: white;
+  }
+  main .capture .scanSources[data-review="false"] .gallery span,
+  main .capture .stopCamera span {
+    display: none;
+  }
+  main .capture .scanSources[data-review="false"] .gallery:after {
+    content: "Gallery";
+  }
+  main .capture .stopCamera:after {
+    content: "Stop";
+  }
+  main .capture[data-live="true"] :is(.gallery, .stopCamera) {
+    flex-direction: column;
+    gap: 5px;
+    color: var(--ink);
+    border: none;
+    font-size: 12px;
+    padding: 6px;
+  }
+  main .capture[data-live="true"] :is(.gallery, .stopCamera) svg {
+    width: 25px;
+    height: 25px;
+  }
+  main .capture .viewfinder .shutter {
+    position: static;
+    transform: none;
+    grid-area: take;
+    width: 72px;
+    height: 72px;
+    justify-self: center;
+    padding: 3px;
+  }
+  main .capture .shutter svg {
+    border: 4px solid var(--bg);
+    padding: 16px;
+    color: #5232c7;
+  }
+  main .capture .flashControl {
+    grid-area: flash;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  main .capture .flashControl:has(.flashChoices) > div:first-child {
+    font-size: 0;
+    gap: 0;
+  }
+  main .capture .flashChoices {
+    margin: 0;
+    flex: 1;
+    padding: 2px;
+  }
+  main .capture .sourceControls .flashChoices button {
+    font-size: 11px;
+    padding: 3px;
+    min-height: 38px;
+  }
+  main .capture .flashChoices [aria-pressed="true"] {
+    background: #493e79;
+  }
+  main .capture .flashControl span {
+    font-size: 10px;
+    line-height: 1.15;
+    margin-left: 4px;
+  }
+  main .capture .sourceControls .autoSnap {
+    grid-area: steady;
+    margin: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 12px;
+  }
+  main .capture .autoSnap span {
+    font-size: 0;
+  }
+  main .capture .autoSnap span:after {
+    content: "Auto";
+    font-size: 12px;
+  }
+  main .capture .autoSnap input {
+    appearance: none;
+    margin: 0;
+    width: 34px;
+    height: 21px;
+    border-radius: 22px;
+    padding: 3px;
+    background: #494a5f;
+    order: 1;
+  }
+  main .capture .autoSnap input:checked {
+    background: #7656f9;
+  }
+  main .capture .autoSnap input:before {
+    content: "";
+    display: block;
+    border-radius: 50%;
+    width: 15px;
+    height: 15px;
+    background: white;
+  }
+  main .capture .autoSnap input:checked:before {
+    transform: translateX(13px);
+  }
+  main .capture .sourceControls .devicePicker {
+    display: grid;
+    grid-area: frame;
+    place-items: center;
+    position: absolute;
+    z-index: 2;
+    right: 12px;
+    bottom: 12px;
+    width: 44px;
+    height: 44px;
+    background: #1b1e32da;
+    border-radius: 50%;
+  }
+  main .capture .devicePicker svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+  }
+  main .capture .devicePicker select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  /* Keep capture settings and close on one line above the live image. */
+  main .capture[data-live="true"] {
+    & .scanBody {
+      position: relative;
+    }
+    & .capTitle {
+      display: contents;
+    }
+    & .capTitle h2,
+    & .capTitle span {
+      display: none;
+    }
+    & .capTitle button {
+      position: absolute;
+      top: 8px;
+      right: var(--edge);
+      z-index: 3;
+      width: 44px;
+      height: 44px;
+    }
+    /* Reserve the status row so controls never cover the document. */
+    & .cameraFrame {
+      padding-top: 44px;
+    }
+    & .liveBadge {
+      top: 6px;
+      padding: 7px 10px;
+      background: var(--desk);
+    }
+    & .sourceControls .devicePicker {
+      inset: 0 0 auto auto;
+      margin: 0;
+      background: transparent;
+      color: var(--ink);
+    }
+    & .liveCount {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 6px;
+      line-height: 44px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    & .scanSources {
+      grid-template-areas: "flash flash flash" "frame frame frame" "modes modes modes" "gallery take stop";
+      padding-top: 8px;
+      gap: 8px;
+    }
+    & .flashControl {
+      margin-right: 130px;
+    }
+    & .sourceControls .autoSnap {
+      grid-area: flash;
+      justify-self: end;
+      margin-right: 54px;
+    }
+    & .flashChoices {
+      gap: 0;
+    }
+    & .sourceControls .flashChoices button {
+      padding: 2px;
+      min-height: 40px;
+    }
+    & .flashControl:not(:has(.flashChoices)) > div:first-child {
+      gap: 3px;
+    }
+    @media (max-width: 350px) {
+      & .flashControl:has(.flashChoices) > div:first-child {
+        display: none;
+      }
+    }
+    & .scanModes button {
+      height: 54px;
+    }
+    @media (max-height: 720px) {
+      & .scanModes button {
+        height: 44px;
+        font-size: 11px;
+      }
+      & .scanModes svg {
+        display: none;
+      }
+    }
+  }
+}
+
+@media (max-width: 720px), (max-width: 959px) and (max-height: 500px) {
+  /* A shared filmstrip keeps the selected photo in place when changing tools. */
+  main .capture[data-review="true"] .scanBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto minmax(
+        188px,
+        1fr
+      ) auto auto auto auto;
+    align-items: stretch;
+    padding-inline: var(--edge);
+    min-width: 0;
+  }
+  main .capture[data-review="true"] .capTitle {
+    margin-inline: calc(-1 * var(--edge));
+    grid-row: 1;
+  }
+  main .capture[data-review="true"] .scanSources {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+  }
+  main .capture[data-review="true"] .sourceControls {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  main .capture[data-review="true"] .sourceControls button {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    color: var(--blue);
+    border-radius: 13px;
+  }
+  main .capture[data-review="true"] .sourceControls span,
+  main .capture .scanAdvice {
+    display: none;
+  }
+  main .capture[data-review="true"] .sourceControls .modePicker {
+    margin: 0;
+    order: -1;
+    flex: none;
+  }
+  main .capture .modePicker select {
+    width: clamp(103px, 32vw, 142px);
+    font-size: 13px;
+    background: var(--desk);
+    border: 0;
+    border-radius: 12px;
+    height: 42px;
+    font-weight: 550;
+    padding: 0 6px;
+  }
+  main .capture[data-review="true"] .photoRail {
+    margin: 0 4px 0 0;
+    grid-row: 2;
+    grid-column: 1;
+    gap: 0;
+  }
+  main .capture .photoRail > button {
+    width: 40px;
+    height: 44px;
+    flex: none;
+    margin-left: auto;
+  }
+  main .capture .photoStrip {
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    gap: 5px;
+  }
+  main .capture .photoStrip button {
+    width: 54px;
+    height: 46px;
+    position: relative;
+    padding: 2px;
+    background: var(--desk);
+    scroll-snap-align: center;
+  }
+  main .capture .photoStrip button.active {
+    box-shadow: inset 0 0 0 1px var(--blue);
+    background: var(--bg);
+  }
+  main .capture .photoStrip img {
+    height: 100%;
+    width: 100%;
+    border-radius: 7px;
+  }
+  main .capture .photoStrip button span {
+    position: absolute;
+    inset: auto 3px 3px;
+    background: #101023bf;
+    border-radius: 0 0 6px 6px;
+    color: white;
+    font-size: 10px;
+    line-height: 16px;
+  }
+  main .capture .scanSwitch {
+    display: flex;
+    grid-row: 3;
+    padding: 3px;
+    margin: 10px 0;
+    background: var(--desk);
+    border-radius: 14px;
+  }
+  main .capture .scanSwitch button {
+    flex: 1;
+    min-height: 40px;
+    border-radius: 11px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  main .capture .scanSwitch button[aria-pressed="true"] {
+    color: var(--blue);
+    background: var(--bg);
+    box-shadow: 0 1px 4px #170d441c;
+  }
+  main .capture .scanNotices {
+    display: block;
+    grid-row: 4;
+    font-size: 12px;
+  }
+  main .capture .scanResolution,
+  main .capture .cropNotice {
+    line-height: 1.35;
+    margin: 0 0 8px;
+    padding: 0;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    background: none;
+  }
+  main .capture .scanResolution > span {
+    color: var(--blue);
+  }
+  main .capture .capViews {
+    margin: 0;
+    grid-row: 5;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+  main .capture .scanPanel {
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-radius: 17px;
+    background: var(--desk);
+  }
+  main .capture[data-cropping="false"] :is(.scanPanel:first-child, .cropAction),
+  main
+    .capture[data-cropping="true"]
+    :is(
+      .scanPanel:last-child,
+      .filterHeading,
+      .scanLooks,
+      .scanStrength,
+      .addScans
+    ),
+  main .capture .filterHeading:not(:has(button)) {
+    display: none;
+  }
+  main .capture .panelHeading {
+    padding: 0 9px;
+    gap: 6px;
+    height: 42px;
+    border: 0;
+    color: var(--muted);
+    font-size: 0;
+  }
+  main .capture .panelHeading > svg {
+    display: none;
+  }
+  main .capture .panelHeading span {
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 550;
+  }
+  main .capture .scanPanel:first-child .panelHeading {
+    justify-content: center;
+    height: 32px;
+  }
+  main .capture .scanPanel:last-child .panelHeading span {
+    order: -1;
+    margin-right: auto;
+    padding: 0 4px;
+    background: none;
+    font-size: 12px;
+    color: var(--blue);
+  }
+  main .capture .scanCompare,
+  main .capture .inspectScan {
+    display: flex;
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 12px;
+    min-height: 36px;
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  main .capture .scanCompare[aria-pressed="true"] {
+    background: var(--blue);
+    color: var(--bg);
+  }
+  main .capture .scanPanel .scanSurface {
+    min-height: 0;
+    flex: 1;
+    container-type: size;
+    padding: 23px;
+  }
+  main .capture .scanPanel:first-child .scanSurface {
+    padding-top: 16px;
+  }
+  main .capture .scanSurface .capPhoto canvas {
+    max-height: 100cqh;
+  }
+  main .capture .capPhoto .corner {
+    width: 23px;
+    height: 23px;
+    touch-action: none;
+  }
+  main .capture .corner:before {
+    inset: -11px;
+  }
+  main .capture .scanPanel:last-child .scanSurface {
+    padding: 8px 12px 12px;
+  }
+  main .capture .scanSurface[data-zoom="true"] {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  main .capture .scanSurface[data-zoom="true"] .capPhoto {
+    width: max-content;
+    max-width: none;
+    margin: auto;
+  }
+  main .capture .scanSurface[data-zoom="true"] canvas {
+    width: 240cqw;
+    max-width: none;
+    max-height: none;
+  }
+  main .capture .filterHeading {
+    grid-row: 6;
+    height: 36px;
+    font-size: 13px;
+  }
+  main .capture .filterHeading button {
+    min-height: 36px;
+  }
+  main .capture .scanLooks {
+    grid-row: 7;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(78px, 22vw, 107px);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    gap: 7px;
+    margin: 8px calc(-1 * var(--edge)) 0;
+    scroll-padding-inline: var(--edge);
+    padding: 0 var(--edge);
+    overscroll-behavior-x: contain;
+  }
+  main .capture .scanLooks button {
+    scroll-snap-align: start;
+    font-size: 11px;
+    height: clamp(66px, 10dvh, 92px);
+    padding: 3px 3px 5px;
+    gap: 5px;
+    line-height: 1.05;
+    border-radius: 12px;
+  }
+  main .capture .scanLooks button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--blue);
+  }
+  main .capture .scanLooks img {
+    min-height: 0;
+    flex: 1;
+  }
+  main .capture .scanStrength {
+    grid-row: 8;
+    margin: 0;
+    min-height: 46px;
+    font-size: 12px;
+  }
+  main .capture .scanStrength input {
+    height: 40px;
+    accent-color: var(--blue);
+  }
+  main .capture .reviewActions {
+    grid-row: 9;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 9px 0 0;
+    margin: 8px 0 0;
+  }
+  main .capture .reviewActions button {
+    min-height: 48px;
+    border-radius: 13px;
+  }
+  main .capture .reviewActions button:not(.primary) {
+    width: auto;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11px;
+    padding: 3px;
+  }
+  main .capture .reviewActions button:not(.primary) svg {
+    width: 20px;
+    height: 20px;
+  }
+  main .capture .reviewActions .primary {
+    padding: 0 14px;
+    min-width: 0;
+    background: #6243dc;
+    color: white;
+    font-size: 14px;
+    border-color: #6243dc;
+  }
+  main .capture[data-cropping="true"] .previewScan {
+    display: flex;
+  }
+  main .capture[data-cropping="false"] .reviewActions .rotateScan {
+    flex-direction: row;
+    font-size: 13px;
+  }
+  main .capture[data-cropping="false"] .reviewActions .addScans {
+    width: 65%;
+  }
+}
+
+@media (max-width: 365px) {
+  main .capture .capTitle {
+    gap: 6px;
+  }
+  main .capture .capTitle h2 {
+    font-size: 16px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  main .capture[data-review="true"] .capTitle span {
+    font-size: 10px;
+    padding: 5px;
+  }
+  main .capture .reviewActions button:not(.primary) {
+    font-size: 10px;
+  }
+  main .capture .reviewActions .primary {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  main .capture[data-review="true"]:has(.photoStrip button:nth-child(2)) {
+    & .capTitle span {
+      display: none;
+    }
+    & .scanSources {
+      width: clamp(106px, 32vw, 142px);
+    }
+    & .sourceControls button {
+      position: fixed;
+      top: calc(var(--top) + 6px);
+      z-index: 5;
+    }
+    & .sourceControls .gallery {
+      right: calc(var(--edge) + 46px);
+    }
+    & .sourceControls .outlineBtn {
+      right: calc(var(--edge) + 92px);
+    }
+    & .modePicker select {
+      width: 100%;
+    }
+    & .modePicker {
+      width: 100%;
+    }
+  }
+}
+@media (max-width: 720px) and (max-height: 670px) and (orientation: portrait) {
+  main .capture[data-review="true"] .scanBody {
+    grid-template-rows: auto auto auto auto minmax(
+        128px,
+        1fr
+      ) auto auto auto auto;
+  }
+  main .capture .scanSwitch {
+    margin: 4px 0;
+  }
+  main .capture .scanSwitch button {
+    min-height: 36px;
+  }
+  main .capture .scanNotices > * {
+    margin-bottom: 3px;
+    font-size: 11px;
+  }
+  main .capture .filterHeading {
+    margin: 0;
+    height: 30px;
+  }
+  main .capture .scanStrength {
+    min-height: 38px;
+  }
+  main .capture .reviewActions {
+    margin-top: 2px;
+    padding-top: 5px;
+  }
+  main .capture .scanLooks {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 959px) and (max-height: 500px) and (orientation: landscape) {
+  main dialog.capture[open] {
+    --edge: 12px;
+    --bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  main .capture .capTitle {
+    padding-block: 2px;
+  }
+  main .capture .scanSources[data-review="false"] {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(125px, 19%));
+    grid-template-areas: "frame modes modes" "frame gallery take";
+    grid-template-rows: 1fr auto;
+    gap: 6px;
+  }
+  main .capture[data-live="true"] .scanSources {
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(84px, 13%));
+    grid-template-areas: "frame flash flash flash" "frame steady steady steady" "frame modes modes modes" "frame gallery take stop";
+    grid-template-rows: auto auto 1fr auto;
+    gap: 3px 6px;
+  }
+  main .capture .sourceControls .devicePicker {
+    right: auto;
+    left: 32px;
+    bottom: 22px;
+  }
+  main .capture .sourceControls .autoSnap {
+    min-height: 36px;
+    justify-content: space-between;
+    padding-inline: 8px;
+  }
+  main .capture .sourceControls .autoSnap span {
+    font-size: 12px;
+  }
+  main .capture .autoSnap span:after {
+    display: none;
+  }
+  main .capture .scanModes button {
+    font-size: 10px;
+  }
+  main .capture .cameraHint svg {
+    width: 52px;
+    height: 52px;
+    padding: 11px;
+  }
+  main .capture .cameraHint b {
+    font-size: 17px;
+  }
+  main .capture .cameraHint span {
+    font-size: 12px;
+  }
+  main .capture .cameraHint {
+    gap: 5px;
+  }
+  main .capture[data-review="true"] .scanBody {
+    grid-template-columns: minmax(0, 1fr) clamp(266px, 41vw, 380px);
+    grid-template-rows: 48px auto auto auto auto auto 1fr;
+    column-gap: 12px;
+  }
+  main .capture[data-review="true"] .capTitle {
+    grid-column: 1;
+    position: static;
+    margin-right: 0;
+    padding-right: 0;
+  }
+  main .capture[data-review="true"] .scanNotices {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  main .capture[data-review="true"] .scanNotices:not(:has(*)) {
+    display: none;
+  }
+  main .capture[data-review="true"] .capViews {
+    grid-column: 1;
+    grid-row: 2/-1;
+  }
+  main .capture[data-review="true"] .scanNotices:has(*) ~ .capViews {
+    grid-row: 3/-1;
+  }
+  main .capture .scanNotices > * {
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  main .capture[data-review="true"] .scanSources {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  main .capture[data-review="true"] .sourceControls .modePicker {
+    flex: 1;
+  }
+  main .capture .modePicker select {
+    width: 100%;
+  }
+  main .capture[data-review="true"] .photoRail {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  main .capture[data-review="true"] .scanSwitch {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 4px 0;
+  }
+  main .capture .scanSwitch button {
+    min-height: 34px;
+  }
+  main .capture[data-review="true"] .filterHeading {
+    grid-column: 2;
+    grid-row: 4;
+    margin: 0;
+    height: 29px;
+  }
+  main .capture[data-review="true"] .scanLooks {
+    grid-column: 2;
+    grid-row: 5;
+    margin: 0;
+    padding: 0;
+    grid-auto-columns: 80px;
+    scroll-padding: 0;
+  }
+  main .capture .scanLooks button {
+    height: 62px;
+  }
+  main .capture[data-review="true"] .scanStrength {
+    grid-column: 2;
+    grid-row: 6;
+    min-height: 38px;
+  }
+  main .capture[data-review="true"] .reviewActions {
+    grid-column: 2;
+    grid-row: 7;
+    margin: 0;
+    align-self: end;
+    padding: 2px 0 0;
+    position: static;
+  }
+  main .capture .reviewActions button:not(.primary) {
+    font-size: 10px;
+  }
+  main .capture .reviewActions .primary {
+    padding-inline: 8px;
+  }
+  main .capture .reviewActions button {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 620px) and (max-height: 500px) and (orientation: landscape) {
+  main .capture[data-review="true"] .capTitle span {
+    display: none;
+  }
+}
