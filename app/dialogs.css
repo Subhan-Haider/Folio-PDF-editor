@@ -288,3 +288,120 @@ main .bench .splitGrid button {
   width: 100%;
   justify-content: center;
 }
+main .bench[data-task="Filters"] fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 18px;
+}
+main .bench[data-task="Filters"] fieldset > .row,
+main .bench[data-task="Filters"] fieldset > p {
+  margin: 0;
+}
+main .bench[data-task="Filters"] fieldset > p {
+  font-size: 12px;
+  line-height: 1.5;
+}
+main
+  .bench[data-task="Filters"]
+  fieldset
+  > .row:first-child
+  :is(select, label) {
+  width: 100%;
+}
+main .bench[data-task="Filters"] fieldset > .row:first-child input {
+  flex: 1;
+  min-width: 0;
+}
+main .bench .filterSliders label {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+main .bench .filterSliders input[type="range"] {
+  width: 100%;
+  padding: 0;
+  cursor: pointer;
+}
+main .bench[data-task="Filters"] :is(.liveFilter, .comparisons) {
+  order: -1;
+  background: var(--desk);
+  border-radius: 14px;
+  min-width: 0;
+  align-self: stretch;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.liveFilter [role="status"] {
+  padding: 14px 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+main .bench[data-task="Filters"] .proof {
+  margin: 0;
+  padding: 12px;
+}
+.filterModes {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 4px;
+}
+main .filterModes button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+main .filterModes button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--blue);
+  font-weight: 600;
+}
+.filterLoading {
+  display: grid;
+  place-items: center;
+  min-height: 26vh;
+  color: var(--muted);
+}
+main .bench[data-task="Filters"] .proofStack {
+  box-shadow: 0 2px 10px #14152e16;
+}
+@media (min-width: 800px) {
+  main .bench[data-task="Filters"] fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 275px;
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: 24px;
+  }
+  main .bench[data-task="Filters"] fieldset > * {
+    grid-column: 2;
+    align-self: start;
+  }
+  main .bench[data-task="Filters"] fieldset > :is(.liveFilter, .comparisons) {
+    grid-area: 1/1/6/2;
+    max-height: 70dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 799px) {
+  main .bench[data-task="Filters"] .liveFilter {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+  main .bench[data-task="Filters"] .benchTitle {
+    position: static;
+  }
+  main .bench[data-task="Filters"] .comparisons {
+    max-height: 42dvh;
+    overflow: auto;
+  }
+  main .bench .filterSliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -22,10 +22,31 @@ try {
   await click("Preview changes");
   await click("Apply changes");
   await click("Filters");
+  const bar = p.getByLabel("Compare original and result");
+  await bar.waitFor();
+  assert.equal(await bar.inputValue(), "0");
+  await click("Original");
+  assert.equal(await bar.inputValue(), "100");
+  await click("Compare");
+  assert.equal(await bar.inputValue(), "50");
+  await click("Filtered");
+  await p.getByLabel("Operation", { exact: true }).selectOption("Invert");
+  await p.waitForFunction(
+    () => {
+      const c = document.querySelectorAll(".proofStack canvas")[1];
+      return (
+        c &&
+        c.getContext("2d").getImageData(40, 40, 1, 1).data.join() ===
+          "0,0,0,255"
+      );
+    },
+    null,
+    { timeout: 7000 },
+  );
+  await p.getByLabel("Operation", { exact: true }).selectOption("Grayscale");
   const brightness = p.getByLabel(/^Brightness/);
   await brightness.fill("-30");
   await brightness.fill("-75");
-  const bar = p.getByLabel("Compare original and result");
   await bar.fill("78");
   assert.equal(await bar.inputValue(), "78");
   await p.waitForFunction(() => {

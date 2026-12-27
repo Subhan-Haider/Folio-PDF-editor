@@ -590,7 +590,6 @@ export function Workbench({
     </div>
   );
   const adjustable = organize && mode !== "Pages";
-  const [live, setLive] = useState(false);
   const raster = scan || filter || (compress && level !== "Lossless");
   return (
     <dialog
@@ -627,12 +626,7 @@ export function Workbench({
           <X />
         </button>
       </div>
-      <fieldset
-        disabled={!!busy}
-        onChange={() => {
-          if (filter) setLive(true);
-        }}
-      >
+      <fieldset disabled={!!busy}>
         {merge && (
           <>
             <input
@@ -977,7 +971,7 @@ export function Workbench({
               </p>
             )}
             {filter && (
-              <div className="row">
+              <div className="row filterSliders">
                 <label>
                   Brightness {brightness}
                   <input
@@ -1097,7 +1091,9 @@ export function Workbench({
               <p>
                 {compress
                   ? "JPEG compression flattens the selected pages, including text and forms. Choose Lossless to keep vectors."
-                  : "Page backgrounds will be rasterized. Editor objects remain editable. After perspective correction, run OCR again."}
+                  : filter
+                    ? "The local server rasterizes page backgrounds. Editor objects stay editable."
+                    : "Page backgrounds will be rasterized. Editor objects remain editable. After perspective correction, run OCR again."}
               </p>
             )}
           </>
@@ -1176,6 +1172,7 @@ export function Workbench({
               )}
             </div>
             {!(
+              filter ||
               (exp && mode === "PDF") ||
               (protect && mode === "Save unlocked copy") ||
               ["Page numbers", "Watermark"].includes(mode)
@@ -1198,6 +1195,7 @@ export function Workbench({
                   (filter || compress || scan) && groupsList[0]?.[i] ? (
                     <Compare
                       key={p.id}
+                      filtered={filter}
                       page={groupsList[0][i]}
                       file={file}
                       result={p}
@@ -1219,14 +1217,10 @@ export function Workbench({
                   ),
                 )}
               </div>
-            ) : filter &&
-              live &&
-              groupsList[0]?.[0] &&
-              !busy &&
-              dpi >= 36 &&
-              dpi <= 400 ? (
+            ) : filter && groupsList[0]?.[0] && dpi >= 36 && dpi <= 400 ? (
               <Live
                 key={groupsList[0][0].id}
+                pageNumber={pages.indexOf(groupsList[0][0]) + 1}
                 page={groupsList[0][0]}
                 file={file}
                 sheet={sheet}
@@ -1240,7 +1234,8 @@ export function Workbench({
                 })}
               />
             ) : (
-              !organize && (
+              !organize &&
+              !filter && (
                 <div className="row">{groupsList[0]?.map((p) => view(p))}</div>
               )
             )}
