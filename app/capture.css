@@ -591,3 +591,61 @@ main dialog.capture {
     min-width: 115px;
   }
 }
+.scanSurface {
+  position: relative;
+}
+.cropLens {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: min(34%, 144px, 22dvh);
+  aspect-ratio: 1;
+  border: 3px solid white;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  background: #27283c;
+  box-shadow:
+    0 0 0 2px #7054ec,
+    0 5px 18px #12133355;
+}
+.cropLens[data-left="true"] {
+  right: auto;
+  left: 10px;
+}
+.cropLens canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cropLens::before,
+.cropLens::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    white 40%,
+    transparent 40% 60%,
+    white 60%
+  );
+  filter: drop-shadow(0 0 1px black) drop-shadow(0 0 1px black);
+}
+.cropLens::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.cropLens span {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #141529cf;
+  color: white;
+  border-radius: 14px;
+  font-size: 11px;
+  padding: 2px 7px;
+}

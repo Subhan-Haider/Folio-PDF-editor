@@ -1,5 +1,12 @@
 "use client";
-import { useRef, useEffect, useEffectEvent, useMemo, useState } from "react";
+import {
+  useRef,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   Camera,
   ImagePlus,
@@ -147,6 +154,37 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const [corner, focusCorner] = useState<number | null>(null);
+  const lens = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const target = lens.current,
+      source = original.current;
+    if (!target || !source || !shot || corner === null) return;
+    const point = shot.points[corner];
+    function paint() {
+      if (!target || !source) return;
+      const rect = source.getBoundingClientRect();
+      const ctx = target.getContext("2d")!;
+      const zoom = (4 * target.width) / target.clientWidth;
+      const w = rect.width * zoom,
+        h = rect.height * zoom;
+      const x = target.width / 2 - point.x * w,
+        y = target.height / 2 - point.y * h;
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.drawImage(shot.image, x, y, w, h);
+      ctx.beginPath();
+      for (const p of shot.points) ctx.lineTo(x + p.x * w, y + p.y * h);
+      ctx.closePath();
+      ctx.strokeStyle = "#8c72ff";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(source);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [corner, shot]);
   const [connecting, pending] = useState(false);
   const reviewing = !!shot && !live && !connecting;
   const strip = useRef<HTMLDivElement>(null);
@@ -288,10 +326,12 @@ export function Capture({
       c.height = image.height;
       c.getContext("2d")!.drawImage(image, 0, 0);
     };
-    draw(original.current!, shot.image);
+    if (corner === null) draw(original.current!, shot.image);
     const crop = correct(shot, 540),
       render = scanFilter(crop, shot.mode),
       sample = canvas(1, 1);
+    render(preview.current!, shot.filter);
+    if (corner !== null) return;
     setSamples(
       looks.map((look) => {
         render(sample, look);
@@ -305,7 +345,6 @@ export function Capture({
         return thumb.toDataURL();
       }),
     );
-    render(preview.current!, shot.filter);
     if (Math.max(shot.image.width, shot.image.height) > 540) {
       const timer = setTimeout(
         () =>
@@ -317,7 +356,7 @@ export function Capture({
       );
       return () => clearTimeout(timer);
     }
-  }, [shot, live, connecting]);
+  }, [shot, live, connecting, corner]);
   function change(p: Partial<Shot>) {
     set(shots.map((s, i) => (i === index ? { ...s, ...p } : s)));
   }
@@ -708,9 +747,18 @@ export function Capture({
                         className="corner"
                         aria-label={"Corner " + (i + 1)}
                         style={{ left: p.x * 100 + "%", top: p.y * 100 + "%" }}
-                        onPointerDown={(e) =>
-                          e.currentTarget.setPointerCapture(e.pointerId)
-                        }
+                        onPointerDown={(e) => {
+                          if (!e.isPrimary || e.button !== 0) return;
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          focusCorner(i);
+                        }}
+                        onLostPointerCapture={() => focusCorner(null)}
+                        onPointerCancel={() => focusCorner(null)}
+                        onPointerUp={() => focusCorner(null)}
+                        onBlur={() => focusCorner(null)}
+                        onKeyUp={(e) => {
+                          if (e.key.startsWith("Arrow")) focusCorner(null);
+                        }}
                         onPointerMove={(e) => {
                           if (!e.currentTarget.hasPointerCapture(e.pointerId))
                             return;
@@ -724,6 +772,7 @@ export function Capture({
                         onKeyDown={(e) => {
                           if (e.key.startsWith("Arrow")) {
                             e.preventDefault();
+                            focusCorner(i);
                             update(
                               i,
                               p.x +
@@ -744,6 +793,16 @@ export function Capture({
                       />
                     ))}
                   </div>
+                  {corner !== null && (
+                    <div
+                      className="cropLens"
+                      data-left={shot.points[corner].x > 0.5}
+                      aria-hidden="true"
+                    >
+                      <canvas ref={lens} width={320} height={320} />
+                      <span>4×</span>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="scanPanel">
