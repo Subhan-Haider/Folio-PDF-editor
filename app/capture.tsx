@@ -67,8 +67,8 @@ function valid(p: Point[]) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0.003;
   });
 }
-function edges(c: HTMLCanvasElement) {
-  const points = detect(c);
+function edges(c: HTMLCanvasElement, still = true) {
+  const points = detect(c, still);
   return points && valid(points) ? points : undefined;
 }
 const maxSide = 3200;
@@ -364,7 +364,7 @@ export function Capture({
             window.clearTimeout(timer);
           }
         }
-        if (id === request.current) add([captured]);
+        if (id === request.current) add([captured], "camera");
       } catch (error) {
         if (id !== request.current) return;
         setAutomatic(false);
@@ -418,7 +418,7 @@ export function Capture({
         anchor = undefined;
       }
       context.drawImage(feed, 0, 0, width, height);
-      const points = edges(frame);
+      const points = edges(frame, false);
       if (!points) {
         anchor = undefined;
         showOutline(undefined);
@@ -661,11 +661,12 @@ export function Capture({
       missed: !detected,
     };
   }
-  function add(batch: Shot[]) {
+  function add(batch: Shot[], source: "camera" | "gallery") {
     stop();
-    setCropping(false);
+    setCropping(source === "gallery");
     go(shots.length);
     set([...shots, ...batch]);
+    dialog.current?.scrollTo(0, 0);
   }
   function rotate() {
     const c = canvas(shot.image.height, shot.image.width),
@@ -925,14 +926,16 @@ export function Capture({
                       for (const f of files) {
                         if (f.size > 30000000)
                           throw Error("Choose images under 30 MB.");
-                        const img = await createImageBitmap(f);
+                        const img = await createImageBitmap(f, {
+                          imageOrientation: "from-image",
+                        });
                         try {
                           batch.push(take(img));
                         } finally {
                           img.close();
                         }
                       }
-                      add(batch);
+                      add(batch, "gallery");
                     });
                 }}
               />

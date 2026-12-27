@@ -87,6 +87,8 @@ Designed for local use. A remote deployment sends processed pages and supplied p
 
 ## Camera, recognition and navigation
 
+**Choose from gallery** checks each photo separately for a document outline using edge contrast and background colors. On phones, gallery imports open in **Crop**. Check the corners, drag to adjust, or use **Detect edges** to retry. If no outline is found, a new photo keeps its full frame. Tap **Preview** to check the corrected scan and choose a filter.
+
 Under **Flash**, choose **Off** (default), **Stay on** for continuous light during the preview, or **On capture** for a single shot. On capture works with the shutter and automatic capture. Folio uses the camera flash when available or briefly lights the torch before taking the picture. Options depend on the selected camera and browser. Stopping the camera releases the light and resets the choice to Off.
 
 For soft print, try **Clear text** during scan review or in **Filters** for existing PDF pages. Enter the page number to target one page. If letters still blend together, retake the photo with the page filling the frame and the camera focused on the text.

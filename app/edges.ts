@@ -49,7 +49,86 @@ function quad(points: Point[]) {
   );
   return hull.slice(first).concat(hull.slice(0, first));
 }
-export function detect(image: HTMLCanvasElement) {
+// Sample away from the rounded corners, then intersect the four fitted sides.
+// Median offsets keep print and seams crossing a side from pulling it off course.
+function refine(
+  points: Point[],
+  pixels: Uint8ClampedArray,
+  w: number,
+  h: number,
+) {
+  const span = Math.max(3, Math.round(Math.min(w, h) * 0.02));
+  const sides = points.map((a, i) => {
+    const b = points[(i + 1) % 4],
+      dx = b.x - a.x,
+      dy = b.y - a.y,
+      len = Math.hypot(dx, dy);
+    const nx = -dy / len,
+      ny = dx / len;
+    function offset(center: number) {
+      const offsets: number[] = [];
+      for (let j = -8; j <= 8; j++) {
+        const t = center + j / 50;
+        const x = a.x + dx * t,
+          y = a.y + dy * t;
+        let peak = 0,
+          shift = 0;
+        for (let k = -span; k <= span; k++) {
+          const x1 = Math.round(x + (k - 2) * nx),
+            y1 = Math.round(y + (k - 2) * ny);
+          const x2 = Math.round(x + (k + 2) * nx),
+            y2 = Math.round(y + (k + 2) * ny);
+          if (
+            Math.min(x1, y1, x2, y2) < 0 ||
+            Math.max(x1, x2) >= w ||
+            Math.max(y1, y2) >= h
+          )
+            continue;
+          const l = 4 * (y1 * w + x1),
+            r = 4 * (y2 * w + x2);
+          const delta = Math.max(
+            ...[0, 1, 2].map((c) => Math.abs(pixels[l + c] - pixels[r + c])),
+          );
+          const value = delta * (1 - (0.3 * Math.abs(k)) / span);
+          if (value > peak) {
+            peak = value;
+            shift = k;
+          }
+        }
+        if (peak >= 7) offsets.push(shift);
+      }
+      return offsets.length < 10
+        ? 0
+        : offsets.sort((a, b) => a - b)[Math.floor(offsets.length / 2)];
+    }
+    const start = offset(0.25),
+      end = offset(0.75);
+    const origin = start - (end - start) / 2;
+    return {
+      x: a.x + nx * origin,
+      y: a.y + ny * origin,
+      dx: dx + 2 * nx * (end - start),
+      dy: dy + 2 * ny * (end - start),
+    };
+  });
+  return points.map((p, i) => {
+    const a = sides[i],
+      b = sides[(i + 3) % 4];
+    const det = a.dx * b.dy - a.dy * b.dx;
+    if (Math.abs(det) < 1) return p;
+    const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / det;
+    const x = a.x + a.dx * t,
+      y = a.y + a.dy * t;
+    return x < 0 ||
+      x >= w - 1 ||
+      y < 0 ||
+      y >= h - 1 ||
+      Math.hypot(x - p.x, y - p.y) > span * 1.6
+      ? p
+      : { x, y };
+  });
+}
+export function detect(image: HTMLCanvasElement, still = false) {
   const sample = document.createElement("canvas"),
     scale = Math.min(1, 640 / Math.max(image.width, image.height));
   const w = (sample.width = Math.round(image.width * scale)),
@@ -59,9 +138,14 @@ export function detect(image: HTMLCanvasElement) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, 0, 0, w, h);
   const pixels = ctx.getImageData(0, 0, w, h).data;
-  return detectPixels(pixels, w, h);
+  return detectPixels(pixels, w, h, still);
 }
-function detectPixels(pixels: Uint8ClampedArray, w: number, h: number) {
+function detectPixels(
+  pixels: Uint8ClampedArray,
+  w: number,
+  h: number,
+  still: boolean,
+) {
   // Some camera drivers embed portrait video inside a wide black frame.
   // Exclude solid bars before estimating the minimum document area.
   function black(start: number, step: number, count: number, fraction = 0.12) {
@@ -199,9 +283,58 @@ function detectPixels(pixels: Uint8ClampedArray, w: number, h: number) {
   if (bright > active * 0.055 && bright < active * 0.9) {
     passes.push({ mask: open(new Uint8Array(gray)), cutoff: 175 });
   }
+  if (still) {
+    // Estimate the surface around the photo, allowing different lighting on
+    // each side. Median samples ignore thin seams and lines on the desk.
+    const background: number[][] = [];
+    for (const [start, step, length] of [
+      [top * w + left, 1, right - left],
+      [bottom * w + left, 1, right - left],
+      [top * w + left, w, bottom - top],
+      [top * w + right, w, bottom - top],
+    ]) {
+      for (let segment = 0; segment < 3; segment++) {
+        const median = [0, 1, 2].map((channel) => {
+          const values = [];
+          for (let k = 0; k < 31; k++) {
+            const offset = Math.round(((segment * 31 + k + 0.5) * length) / 93);
+            values.push(pixels[(start + step * offset) * 4 + channel]);
+          }
+          return values.sort((a, b) => a - b)[15];
+        });
+        if (
+          !background.some((c) =>
+            c.every((v, j) => Math.abs(v - median[j]) < 5),
+          )
+        )
+          background.push(median);
+      }
+    }
+    const distance = new Uint8Array(n);
+    for (let y = top + 1; y < bottom; y++)
+      for (let x = left + 1; x < right; x++) {
+        const i = y * w + x,
+          j = i * 4;
+        let diff = 255;
+        for (const c of background) {
+          diff = Math.min(
+            diff,
+            Math.max(
+              Math.abs(pixels[j] - c[0]),
+              Math.abs(pixels[j + 1] - c[1]),
+              Math.abs(pixels[j + 2] - c[2]),
+            ),
+          );
+          if (diff < 10) break;
+        }
+        distance[i] = diff;
+      }
+    const mask = open(distance);
+    for (const cutoff of [64, 32, 10]) passes.push({ mask, cutoff });
+  }
   for (const { mask, cutoff } of passes) {
     const filled = mask !== strength;
-    const minArea = filled ? 0.045 : 0.055;
+    const minArea = still ? 0.015 : filled ? 0.045 : 0.055;
     seen.fill(0);
     for (let seed = 0; seed < n; seed++) {
       if (seen[seed] || mask[seed] < cutoff) continue;
@@ -292,10 +425,20 @@ function detectPixels(pixels: Uint8ClampedArray, w: number, h: number) {
         return count / 40;
       });
       const confidence = Math.min(...support);
+      if (
+        still &&
+        area < 0.055 &&
+        (confidence < 0.85 ||
+          x1 - x0 > (y1 - y0) * 4 ||
+          y1 - y0 > (x1 - x0) * 4)
+      )
+        continue;
       if (confidence < 0.62 || area * confidence <= score) continue;
       score = area * confidence;
-      best = q.map((p) => ({ x: p.x / (w - 1), y: p.y / (h - 1) }));
+      best = q;
     }
   }
-  return best;
+  if (!best) return;
+  const corners = still ? refine(best, pixels, w, h) : best;
+  return corners.map((p) => ({ x: p.x / (w - 1), y: p.y / (h - 1) }));
 }
