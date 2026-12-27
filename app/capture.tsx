@@ -22,6 +22,8 @@ import {
   Layers,
   SlidersHorizontal,
   FilePlus,
+  Zap,
+  ZapOff,
 } from "lucide-react";
 import "./capture.css";
 import { detect } from "./edges";
@@ -154,6 +156,23 @@ function correct(shot: Shot, limit: number) {
   ctx.putImageData(pixels, 0, 0);
   return out;
 }
+type FlashMode = "Off" | "Stay on" | "On capture";
+
+async function setTorch(track: MediaStreamTrack, enabled: boolean) {
+  // Preserve continuous focus when replacing the camera's advanced constraints.
+  const { advanced = [], ...base } = track.getConstraints();
+  await track.applyConstraints({
+    ...base,
+    advanced: [
+      ...advanced.filter((constraint) => !("torch" in constraint)),
+      { torch: enabled } as MediaTrackConstraintSet,
+    ],
+  });
+  const actual = track.getSettings().torch;
+  if (actual !== undefined && actual !== enabled)
+    throw Error("Torch unavailable");
+}
+
 export function Capture({
   submit,
   close,
@@ -223,6 +242,28 @@ export function Capture({
   }, [index, reviewing]);
   const [samples, setSamples] = useState<string[]>([]);
   const [automatic, setAutomatic] = useState(false);
+  const [flash, setFlash] = useState<FlashMode>("Off");
+  const [torch, setTorchAvailable] = useState(false);
+  const [photoCaps, setPhotoCaps] = useState<PhotoCapabilities>();
+  const flashAvailable = photoCaps?.fillLightMode?.includes("flash");
+  function chooseFlash(next: FlashMode) {
+    const track = stream.current?.getVideoTracks()[0];
+    if (!track || next === flash || busy) return;
+    const id = request.current;
+    run("Changing flash…", async () => {
+      try {
+        if (flash === "Stay on" || next === "Stay on")
+          await setTorch(track, next === "Stay on");
+        if (request.current === id) setFlash(next);
+      } catch {
+        if (request.current !== id) return;
+        stop();
+        notify(
+          "Couldn't switch the light. Restart the camera to scan without flash.",
+        );
+      }
+    });
+  }
   const [outline, showOutline] = useState<{
     points: Point[];
     w: number;
@@ -234,70 +275,108 @@ export function Capture({
     const id = request.current;
     const feed = video.current,
       track = stream.current.getVideoTracks()[0];
+    const useFlash = flash === "On capture" && !!flashAvailable;
+    const pulse = flash === "On capture" && !useFlash;
     run("Capturing…", async () => {
-      // Preserve the shutter frame if a device changes framing for stills.
-      let captured = take(feed, points);
-      if (
-        typeof ImageCapture !== "undefined" &&
-        track.getSettings().deviceId &&
-        Math.max(feed.videoWidth, feed.videoHeight) < maxSide
-      ) {
-        let timer: number | undefined;
-        try {
-          const photo = await Promise.race([
-            (async () => {
-              const camera = new ImageCapture(track);
-              const caps = await camera
-                .getPhotoCapabilities?.()
-                .catch(() => undefined);
-              const width = caps?.imageWidth?.max;
-              if (width) {
-                try {
-                  return await camera.takePhoto({
-                    imageWidth: Math.min(width, 4096),
-                  });
-                } catch {
-                  if (id !== request.current) return null;
-                }
-              }
-              return camera.takePhoto();
-            })(),
-            new Promise<null>((resolve) => {
-              timer = window.setTimeout(() => resolve(null), 2400);
-            }),
-          ]);
-          if (photo && request.current === id) {
-            const bitmap = await createImageBitmap(photo);
-            try {
-              if (
-                bitmap.width * bitmap.height >
-                feed.videoWidth * feed.videoHeight * 1.1
-              ) {
-                const still = take(bitmap);
-                if (
-                  !still.missed &&
-                  (captured.missed ||
-                    still.points.every(
-                      (p, i) =>
-                        Math.hypot(
-                          p.x - captured.points[i].x,
-                          p.y - captured.points[i].y,
-                        ) < 0.055,
-                    ))
-                )
-                  captured = still;
-              }
-            } finally {
-              bitmap.close();
-            }
-          }
-        } catch {
-          // The camera may support video only.
-        } finally {
-          window.clearTimeout(timer);
+      try {
+        if (pulse) {
+          await setTorch(track, true);
+          // Allow the lit frame to reach the video stream and exposure to settle.
+          await new Promise((resolve) => window.setTimeout(resolve, 260));
+          if (request.current !== id) return;
         }
+        // Preserve the shutter frame if a device changes framing for stills.
+        let captured = take(feed, points);
+        if (
+          typeof ImageCapture !== "undefined" &&
+          (useFlash ||
+            (track.getSettings().deviceId &&
+              Math.max(feed.videoWidth, feed.videoHeight) < maxSide))
+        ) {
+          let timer: number | undefined;
+          try {
+            const photo = await Promise.race([
+              (async () => {
+                const camera = new ImageCapture(track);
+                const width = photoCaps?.imageWidth?.max;
+                const settings: PhotoSettings = {};
+                if (useFlash) settings.fillLightMode = "flash";
+                else if (
+                  flash === "Off" &&
+                  photoCaps?.fillLightMode?.includes("off")
+                )
+                  settings.fillLightMode = "off";
+                if (id !== request.current) return null;
+                if (width) {
+                  try {
+                    return await camera.takePhoto({
+                      ...settings,
+                      imageWidth: Math.min(width, 4096),
+                    });
+                  } catch (error) {
+                    // Never fire a second flash for a failed exposure.
+                    if (useFlash) throw error;
+                    if (id !== request.current) return null;
+                  }
+                }
+                return camera.takePhoto(settings);
+              })(),
+              new Promise<null>((resolve) => {
+                timer = window.setTimeout(() => resolve(null), 2400);
+              }),
+            ]);
+            if (!photo && useFlash) throw Error("Flash timed out");
+            if (photo && request.current === id) {
+              const bitmap = await createImageBitmap(photo);
+              try {
+                if (useFlash) {
+                  // Only the still exposure contains the flash. Recheck its crop.
+                  captured = take(bitmap);
+                } else if (
+                  bitmap.width * bitmap.height >
+                  feed.videoWidth * feed.videoHeight * 1.1
+                ) {
+                  const still = take(bitmap);
+                  if (
+                    !still.missed &&
+                    (captured.missed ||
+                      still.points.every(
+                        (p, i) =>
+                          Math.hypot(
+                            p.x - captured.points[i].x,
+                            p.y - captured.points[i].y,
+                          ) < 0.055,
+                      ))
+                  )
+                    captured = still;
+                }
+              } finally {
+                bitmap.close();
+              }
+            }
+          } catch {
+            if (useFlash)
+              throw Error(
+                "Couldn't take a flash photo. Choose Off and try again.",
+              );
+            // The camera may support video only.
+          } finally {
+            window.clearTimeout(timer);
+          }
+        }
+        if (id === request.current) add([captured]);
+      } catch (error) {
+        if (id !== request.current) return;
+        setAutomatic(false);
+        if (pulse) {
+          stop();
+          notify(
+            "Couldn't capture with the light. Restart the camera and try again.",
+          );
+          return;
+        }
+        throw error;
       }
-      if (id === request.current) add([captured]);
     });
   }
   const snapStable = useEffectEvent((points: Point[]) => captureFrame(points));
@@ -361,13 +440,16 @@ export function Capture({
       if (progress === 1) snapStable(points);
     }, 150);
     return () => clearInterval(timer);
-  }, [live, automatic, mode]);
+  }, [live, automatic, mode, flash]);
   const request = useRef(0);
   const [devices, list] = useState<MediaDeviceInfo[]>([]);
   const [device, select] = useState("");
 
   const [hint, notify] = useState("Allow camera access to see a live preview.");
   function stop() {
+    setFlash("Off");
+    setTorchAvailable(false);
+    setPhotoCaps(undefined);
     showOutline(undefined);
     request.current++;
     pending(false);
@@ -500,7 +582,22 @@ export function Capture({
         stream.current = s;
         const track = s.getVideoTracks()[0];
         const caps = track.getCapabilities?.() as
-          (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+          | (MediaTrackCapabilities & { focusMode?: string[]; torch?: boolean })
+          | undefined;
+        setTorchAvailable(caps?.torch === true);
+        if (typeof ImageCapture !== "undefined") {
+          try {
+            const camera = new ImageCapture(track);
+            camera
+              .getPhotoCapabilities?.()
+              .then((photo) => {
+                if (request.current === id) setPhotoCaps(photo);
+              })
+              .catch(() => {});
+          } catch {
+            // A video-only stream can still support the torch.
+          }
+        }
         if (caps?.focusMode?.includes("continuous")) {
           void track
             .applyConstraints({
@@ -746,6 +843,37 @@ export function Capture({
                 <Camera />
                 <span>{live ? "Capture" : "Start camera"}</span>
               </button>
+              {live && (
+                <div
+                  className="flashControl"
+                  role="group"
+                  aria-label="Camera flash"
+                >
+                  <div>
+                    {flash === "Off" ? <ZapOff /> : <Zap />}
+                    Flash
+                    {!torch && !flashAvailable && (
+                      <span>Unavailable on this camera</span>
+                    )}
+                  </div>
+                  {(torch || flashAvailable) && (
+                    <div className="flashChoices">
+                      {(["Off", "Stay on", "On capture"] as const).map(
+                        (option) => (
+                          <button
+                            key={option}
+                            aria-pressed={flash === option}
+                            disabled={option === "Stay on" && !torch}
+                            onClick={() => chooseFlash(option)}
+                          >
+                            {option}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               {live && (
                 <label className="autoSnap">
                   <input

@@ -945,7 +945,13 @@ main .readerToggle {
     scroll-padding-top: 62px;
   }
   main .capture .scanSources[data-review="false"] .viewfinder {
-    height: clamp(230px, 95dvh - 320px, 56dvh);
+    height: clamp(220px, 95dvh - 320px, 56dvh);
+  }
+  main .capture .scanSources:has(.flashChoices) .viewfinder {
+    height: clamp(210px, 95dvh - 410px, 54dvh);
+  }
+  main .capture .sourceControls:has(.flashControl) p {
+    display: none;
   }
   main .capture .scanSources[data-review="false"] .sourceControls {
     display: grid;

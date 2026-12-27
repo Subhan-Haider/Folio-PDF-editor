@@ -87,6 +87,8 @@ Designed for local use. A remote deployment sends processed pages and supplied p
 
 ## Camera, recognition and navigation
 
+Under **Flash**, choose **Off** (default), **Stay on** for continuous light during the preview, or **On capture** for a single shot. On capture works with the shutter and automatic capture. Folio uses the camera flash when available or briefly lights the torch before taking the picture. Options depend on the selected camera and browser. Stopping the camera releases the light and resets the choice to Off.
+
 For soft print, try **Clear text** during scan review or in **Filters** for existing PDF pages. Enter the page number to target one page. If letters still blend together, retake the photo with the page filling the frame and the camera focused on the text.
 
 On phones, tap **Capture** in the bottom bar. Keep all four corners visible and move close enough to fill the frame. The scanner tries a higher-resolution [still exposure](https://developer.mozilla.org/en-US/docs/Web/API/ImageCapture/takePhoto) on supported cameras and falls back to the video frame when the crop cannot be matched. Auto capture is optional.
