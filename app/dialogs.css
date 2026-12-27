@@ -405,3 +405,65 @@ main .bench[data-task="Filters"] .proofStack {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.exportFormats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+main .bench .exportFormats button {
+  flex: 1 0 156px;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 9px 12px;
+  font-weight: 550;
+}
+.exportFormats button svg:first-child {
+  width: 21px;
+  height: 21px;
+  color: var(--blue);
+}
+.exportFormats [data-format="PDF"] svg:first-child {
+  color: #ed5262;
+}
+.exportFormats [data-format="docx"] svg:first-child {
+  color: #4286ed;
+}
+.exportFormats [data-format="xlsx"] svg:first-child {
+  color: #16a36f;
+}
+.exportFormats [data-format="pptx"] svg:first-child {
+  color: #e67837;
+}
+main .bench .exportFormats button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.exportFormats button svg:nth-child(2) {
+  margin-left: auto;
+}
+main .bench[data-task="Export"] .row label input {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 600px) {
+  main .bench .exportFormats button {
+    flex-basis: 43%;
+    padding: 6px;
+    gap: 5px;
+    font-size: 12px;
+    min-height: 42px;
+  }
+  main .bench[data-task="Export"] .row label {
+    width: 100%;
+  }
+  main .bench[data-task="Export"] .row label input[type="checkbox"] {
+    flex: none;
+  }
+}

@@ -16,6 +16,13 @@ import {
   CloudUpload,
   Printer,
   Download,
+  FileText,
+  FileImage,
+  FileSpreadsheet,
+  Presentation,
+  FileCode,
+  Images,
+  Check,
 } from "lucide-react";
 import { zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
@@ -64,6 +71,21 @@ const formats = [
   "html",
   "images",
 ];
+const exportOptions = [
+  ["PDF", "PDF", FileText],
+  ["png", "PNG", FileImage],
+  ["jpg", "JPEG", FileImage],
+  ["docx", "Word DOCX", FileText],
+  ["xlsx", "Excel XLSX", FileSpreadsheet],
+  ["pptx", "PowerPoint PPTX", Presentation],
+  ["webp", "WebP", FileImage],
+  ["svg", "SVG", FileImage],
+  ["tiff", "TIFF", FileImage],
+  ["bmp", "BMP", FileImage],
+  ["txt", "Text TXT", FileText],
+  ["html", "HTML", FileCode],
+  ["images", "Extract images", Images],
+] as const;
 const explain: Record<string, string> = {
   tiff: "TIFF files download as individual page images. The preview shows the source pages.",
   svg: "SVG text is converted to outlines.",
@@ -141,9 +163,9 @@ export function Workbench({
     split = tool === "Split",
     organize = directCrop || tool === "Organize",
     compress = tool === "Compress",
-    convert = tool === "Convert",
     protect = tool === "Protect",
     exp = tool === "Export",
+    convert = tool === "Convert" || (exp && formats.includes(mode)),
     filter = tool === "Filters",
     scan = tool === "Scan";
   const current = merge ? imported : file,
@@ -402,7 +424,7 @@ export function Workbench({
         ? mode === "Add password"
           ? "protect"
           : "unlock"
-        : exp
+        : exp && !convert
           ? (
               {
                 PDF: "pdf",
@@ -610,7 +632,9 @@ export function Workbench({
     >
       <div className="benchTitle">
         <h2>
-          {merge ? (
+          {exp ? (
+            <Download />
+          ) : merge ? (
             <Files />
           ) : split ? (
             <Scissors />
@@ -906,9 +930,30 @@ export function Workbench({
         )}
         {!split && !merge && !organize && (
           <>
+            {exp && (
+              <div
+                className="exportFormats"
+                role="group"
+                aria-label="Export format"
+              >
+                {exportOptions.map(([value, label, Icon]) => (
+                  <button
+                    key={value}
+                    data-format={value}
+                    aria-pressed={value === "PDF" ? !convert : mode === value}
+                    onClick={() => M(value)}
+                  >
+                    <Icon />
+                    {label}
+                    {(value === "PDF" ? !convert : mode === value) && <Check />}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="row">
-              {convert && choices(formats)}
+              {!exp && convert && choices(formats)}
               {exp &&
+                !convert &&
                 choices([
                   "PDF",
                   "Flatten annotations",
@@ -1034,11 +1079,14 @@ export function Workbench({
                 Editable text instead of page images
               </label>
             )}
-            {convert && (
+            {convert && (explain[mode] || imageFormats.includes(mode)) && (
               <p>
                 {mode === "docx" && editable
                   ? "Extracts selectable text. Complex layout, images and scanned text are omitted."
-                  : explain[mode]}
+                  : explain[mode] || "One image per selected page."}
+                {imageFormats.includes(mode) &&
+                  groupsList[0]?.length > 1 &&
+                  " Multiple pages download together in a ZIP file."}
               </p>
             )}
             {(raster ||
@@ -1113,11 +1161,18 @@ export function Workbench({
               >
                 {adjustable || filter || scan
                   ? "Preview changes"
-                  : convert
-                    ? "Convert files"
-                    : compress
-                      ? "Compress PDF"
-                      : "Prepare PDF"}
+                  : exp && convert
+                    ? "Prepare " +
+                      (mode === "images"
+                        ? "ZIP"
+                        : mode === "jpg"
+                          ? "JPEG"
+                          : mode.toUpperCase())
+                    : convert
+                      ? "Convert files"
+                      : compress
+                        ? "Compress PDF"
+                        : "Prepare PDF"}
               </button>
               {exp && (
                 <button
