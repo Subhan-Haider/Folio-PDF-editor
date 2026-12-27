@@ -351,3 +351,77 @@ main dialog.capture {
     white-space: nowrap;
   }
 }
+.reviewLabels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 10px 0;
+}
+.capture .capPhoto canvas {
+  max-height: 35dvh;
+}
+.scanLooks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.capture .scanLooks button {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 6px;
+  font-size: 12px;
+}
+.scanLooks img {
+  width: 100%;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.capture .scanLooks button[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 600;
+}
+.reviewActions {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  margin-bottom: 0;
+}
+.reviewActions .primary {
+  margin-left: auto;
+}
+@media (max-width: 620px) {
+  .scanLooks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .scanLooks img {
+    height: 36px;
+  }
+  .capture .scanLooks button {
+    font-size: 11px;
+  }
+  .reviewLabels {
+    display: none;
+  }
+  .capture .capViews {
+    padding: 20px;
+    gap: 26px;
+  }
+  .capture .capPhoto canvas {
+    max-height: 24dvh;
+  }
+  .capture .reviewActions {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    padding: 6px 0;
+  }
+}

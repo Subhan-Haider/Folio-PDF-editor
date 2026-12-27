@@ -1,4 +1,7 @@
 import { chromium } from "playwright";
+import { PDFDocument, PDFRawStream } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "msedge" });
 try {
@@ -54,6 +57,26 @@ try {
   await click("Take picture");
   const corner = dialog.locator(".corner").first();
   await corner.waitFor();
+  const selected = () =>
+    dialog.locator(".scanLooks [aria-pressed=true]").innerText();
+  const pixel = () =>
+    dialog
+      .getByLabel("Corrected preview")
+      .evaluate((c) =>
+        Array.from(c.getContext("2d").getImageData(50, 60, 1, 1).data),
+      );
+  assert.equal(await selected(), "Auto");
+  await click("Original");
+  const color = await pixel();
+  assert.notEqual(color[0], color[2]);
+  await click("Grayscale");
+  await page.waitForFunction(() => {
+    const d = document
+      .querySelector('[aria-label="Corrected preview"]')
+      .getContext("2d")
+      .getImageData(50, 60, 1, 1).data;
+    return d[0] === d[2];
+  });
   assert.ok(
     Math.abs(parseFloat(await corner.evaluate((el) => el.style.left)) - 16.4) <
       2,
@@ -73,7 +96,36 @@ try {
   assert.ok(await poly.isVisible());
   await page.evaluate(() => (window.moving = false));
   await dialog.getByText("Photo 2").waitFor();
+  assert.equal(await selected(), "Auto");
+  await click("Photo 1");
+  assert.equal(await selected(), "Grayscale");
+  await click("Apply filter to all");
+  await click("Photo 2");
+  assert.equal(await selected(), "Grayscale");
   assert.equal(await poly.count(), 0);
+  await page.setViewportSize({ width: 1150, height: 850 });
+  await click("Add scans");
+  await dialog.waitFor({ state: "detached" });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTitle("Download PDF", { exact: true }).click(),
+  ]);
+  const doc = await PDFDocument.load(await readFile(await download.path()));
+  assert.equal(doc.getPageCount(), 2);
+  const photos = doc.context
+    .enumerateIndirectObjects()
+    .map(([, o]) => o)
+    .filter(
+      (o) =>
+        o instanceof PDFRawStream &&
+        o.contents[0] === 255 &&
+        o.contents[1] === 216,
+    );
+  assert.ok(photos.length);
+  for (const photo of photos) {
+    const rgb = await sharp(photo.contents).removeAlpha().raw().toBuffer();
+    for (let i = 0; i < rgb.length; i += 3) assert.equal(rgb[i], rgb[i + 2]);
+  }
   console.log(
     "Live outline, manual shutter, motion guard and steady capture passed",
   );

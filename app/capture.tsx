@@ -12,7 +12,17 @@ import {
 import "./capture.css";
 import { detect } from "./edges";
 type Point = { x: number; y: number };
+const looks = [
+  "Auto",
+  "Original",
+  "Vivid",
+  "Grayscale",
+  "Black & white",
+  "Whiten",
+] as const;
+type Look = (typeof looks)[number];
 type Shot = {
+  filter: Look;
   image: HTMLCanvasElement;
   points: Point[];
   mode: string;
@@ -102,21 +112,75 @@ function correct({ image, points, mode }: Shot, limit: number) {
           (1 - fy) * ((1 - fx) * data[q] + fx * data[q + t]) +
           fy * ((1 - fx) * data[q + r] + fx * data[q + r + t]);
       }
-      if (mode === "Receipt") {
-        const value =
-          (pixels.data[offset] +
-            pixels.data[offset + 1] * 2 +
-            pixels.data[offset + 2]) /
-          4;
-        pixels.data[offset] =
-          pixels.data[offset + 1] =
-          pixels.data[offset + 2] =
-            value * 1.35 - 36;
-      }
       pixels.data[offset + 3] = 255;
     }
   ctx.putImageData(pixels, 0, 0);
   return out;
+}
+// Measure the cropped paper, excluding the desk and any camera letterboxing.
+function scanLevels(image: HTMLCanvasElement) {
+  const sample = canvas(120, 120);
+  const ctx = sample.getContext("2d")!;
+  ctx.drawImage(image, 0, 0, 120, 120);
+  const data = ctx.getImageData(0, 0, 120, 120).data;
+  const histogram = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4)
+    histogram[(data[i] + 2 * data[i + 1] + data[i + 2]) >> 2]++;
+  function percentile(fraction: number) {
+    let count = 0;
+    for (let i = 0; i < 256; i++) {
+      count += histogram[i];
+      if (count >= fraction * 14400) return i;
+    }
+    return 255;
+  }
+  const black = Math.min(32, percentile(0.02)),
+    white = Math.max(180, percentile(0.94));
+  return {
+    black,
+    white,
+    threshold: (white + Math.min(110, percentile(0.08))) / 2,
+  };
+}
+function applyLook(
+  image: HTMLCanvasElement,
+  look: Look,
+  mode: string,
+  levels: ReturnType<typeof scanLevels>,
+) {
+  if (look === "Original") return image;
+  const ctx = image.getContext("2d")!;
+  const pixels = ctx.getImageData(0, 0, image.width, image.height),
+    d = pixels.data;
+  const { black, white, threshold } = levels;
+  for (let i = 0; i < d.length; i += 4) {
+    const gray = (d[i] + 2 * d[i + 1] + d[i + 2]) / 4;
+    for (let j = i; j < i + 3; j++) {
+      const v = d[j];
+      switch (look) {
+        case "Auto":
+          d[j] =
+            mode === "Receipt"
+              ? gray * 1.35 - 36
+              : ((v - black) * 255) / (white - black);
+          break;
+        case "Vivid":
+          d[j] = (v - gray) * 1.32 + gray * 1.1 - 12;
+          break;
+        case "Grayscale":
+          d[j] = gray;
+          break;
+        case "Black & white":
+          d[j] = gray >= threshold ? 255 : 0;
+          break;
+        case "Whiten":
+          d[j] = v + Math.max(0, gray - 120) * 0.55;
+          break;
+      }
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return image;
 }
 export function Capture({
   submit,
@@ -138,6 +202,7 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const [samples, setSamples] = useState<string[]>([]);
   const [automatic, setAutomatic] = useState(false);
   const [outline, showOutline] = useState<{
     points: Point[];
@@ -267,7 +332,21 @@ export function Capture({
       c.getContext("2d")!.drawImage(image, 0, 0);
     };
     draw(original.current!, shot.image);
-    draw(preview.current!, correct(shot, 540));
+    const crop = correct(shot, 540),
+      levels = scanLevels(crop);
+    setSamples(
+      looks.map((look) => {
+        const thumb = canvas(132, 76);
+        const scale = Math.max(132 / crop.width, 76 / crop.height);
+        const w = crop.width * scale,
+          h = crop.height * scale;
+        thumb
+          .getContext("2d")!
+          .drawImage(crop, (132 - w) / 2, (76 - h) / 2, w, h);
+        return applyLook(thumb, look, shot.mode, levels).toDataURL();
+      }),
+    );
+    draw(preview.current!, applyLook(crop, shot.filter, shot.mode, levels));
   }, [shot, live, connecting]);
   function change(p: Partial<Shot>) {
     set(shots.map((s, i) => (i === index ? { ...s, ...p } : s)));
@@ -336,7 +415,10 @@ export function Capture({
         );
       });
   }
-  function take(img: ImageBitmap | HTMLVideoElement, livePoints?: Point[]) {
+  function take(
+    img: ImageBitmap | HTMLVideoElement,
+    livePoints?: Point[],
+  ): Shot {
     const w = img instanceof HTMLVideoElement ? img.videoWidth : img.width,
       h = img instanceof HTMLVideoElement ? img.videoHeight : img.height;
     if (!w || !h) throw Error("Wait for the live image before capturing.");
@@ -347,7 +429,13 @@ export function Capture({
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
     const detected = livePoints ?? edges(c);
-    return { image: c, mode, points: detected ?? full(), missed: !detected };
+    return {
+      image: c,
+      mode,
+      filter: "Auto",
+      points: detected ?? full(),
+      missed: !detected,
+    };
   }
   function add(batch: Shot[]) {
     stop();
@@ -375,7 +463,12 @@ export function Capture({
     const files: File[] = [];
     for (const [i, s] of shots.entries()) {
       B("Correcting photo " + (i + 1) + " of " + shots.length);
-      const out = correct(s, 2400),
+      const out = applyLook(
+          correct(s, 2400),
+          s.filter,
+          s.mode,
+          scanLevels(correct(s, 540)),
+        ),
         count = s.mode === "Book spread" ? 2 : 1;
       for (let j = 0; j < count; j++) {
         const page = canvas(out.width / count, out.height);
@@ -614,7 +707,7 @@ export function Capture({
               Drag the four corners to outline your page.{" "}
               {shot.mode === "Book spread"
                 ? "The center line splits two pages."
-                : shot.mode === "Receipt"
+                : shot.mode === "Receipt" && shot.filter === "Auto"
                   ? "Contrast is enhanced in grayscale."
                   : shot.mode === "ID card"
                     ? "The crop uses a standard card ratio."
@@ -626,6 +719,10 @@ export function Capture({
                 the crop or keep the current frame.
               </p>
             )}
+            <div className="reviewLabels">
+              <span>Adjust crop</span>
+              <span>Preview · {shot.filter}</span>
+            </div>
             <div className="capViews">
               <div className="capPhoto">
                 <canvas ref={original} />
@@ -686,7 +783,28 @@ export function Capture({
                 {shot.mode === "Book spread" && <div className="spine" />}
               </div>
             </div>
-            <div className="capRow">
+            <div className="scanLooks" role="group" aria-label="Scan filters">
+              {looks.map((look, i) => (
+                <button
+                  key={look}
+                  aria-pressed={shot.filter === look}
+                  onClick={() => change({ filter: look })}
+                >
+                  {samples[i] && <img src={samples[i]} alt="" />}
+                  {look}
+                </button>
+              ))}
+            </div>
+            <div className="capRow reviewActions">
+              {shots.length > 1 && (
+                <button
+                  onClick={() =>
+                    set(shots.map((s) => ({ ...s, filter: shot.filter })))
+                  }
+                >
+                  Apply filter to all
+                </button>
+              )}
               <button
                 onClick={() => {
                   const detected = edges(shot.image);
