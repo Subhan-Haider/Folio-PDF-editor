@@ -74,6 +74,7 @@ import "./studio.css";
 import "./dialogs.css";
 import { Ribbon } from "../components/ribbon";
 import "./mobile.css";
+import "./scanner-mobile.css";
 import {
   Properties,
   MetadataSettings,

@@ -24,11 +24,24 @@ import {
   FilePlus,
   Zap,
   ZapOff,
+  FileText,
+  IdCard,
+  Receipt,
+  BookOpen,
+  ZoomIn,
+  ZoomOut,
+  SwitchCamera,
 } from "lucide-react";
 import "./capture.css";
 import { detect } from "./edges";
 import { looks, scanFilter, type Look } from "./scan-filter";
 type Point = { x: number; y: number };
+const modes = [
+  ["Document", FileText],
+  ["ID card", IdCard],
+  ["Receipt", Receipt],
+  ["Book spread", BookOpen],
+] as const;
 type Shot = {
   filter: Look;
   strength: number;
@@ -196,6 +209,16 @@ export function Capture({
   const geometry = shot && cropGeometry(shot, maxSide);
   const [compareOriginal, compare] = useState(false);
   const [cropping, setCropping] = useState(false);
+  const [inspect, setInspect] = useState(false);
+  const inspectArea = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = inspectArea.current;
+    if (inspect && el) {
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+    }
+  }, [inspect]);
+  useEffect(() => setInspect(false), [index, cropping, live, shot?.image]);
   useEffect(() => compare(false), [index, shot, live]);
   const [corner, focusCorner] = useState<number | null>(null);
   const lens = useRef<HTMLCanvasElement>(null);
@@ -730,6 +753,7 @@ export function Capture({
       className="capture"
       data-review={reviewing}
       data-cropping={cropping}
+      data-live={live}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
@@ -754,86 +778,93 @@ export function Capture({
           </div>
           <div className="scanSources" data-review={reviewing}>
             <div className="viewfinder" hidden={!!shot && !live && !connecting}>
-              <video hidden={!live} ref={video} muted playsInline />
-              {!live && (
-                <div className="cameraHint" role="status">
-                  <Camera />
-                  <b>{connecting ? "Connecting…" : "Camera preview"}</b>
-                  <span>
-                    {connecting ? "Allow camera access if prompted." : hint}
-                  </span>
-                </div>
-              )}
-              {live && (
-                <>
-                  {outline && (
-                    <svg
-                      className="liveEdges"
-                      aria-hidden="true"
-                      viewBox={`0 0 ${outline.w} ${outline.h}`}
-                      preserveAspectRatio="xMidYMid meet"
-                    >
-                      <polygon
-                        points={outline.points
-                          .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
-                          .join(" ")}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                      {outline.points.map((p, i) => (
-                        <circle
-                          key={i}
-                          cx={p.x * outline.w}
-                          cy={p.y * outline.h}
-                          r={Math.max(outline.w, outline.h) * 0.009}
+              <div className="cameraFrame">
+                <video hidden={!live} ref={video} muted playsInline />
+                {!live && (
+                  <div className="cameraHint" role="status">
+                    <Camera />
+                    <b>{connecting ? "Connecting…" : "Camera preview"}</b>
+                    <span>
+                      {connecting ? "Allow camera access if prompted." : hint}
+                    </span>
+                  </div>
+                )}
+                {live && (
+                  <>
+                    {outline && (
+                      <svg
+                        className="liveEdges"
+                        aria-hidden="true"
+                        viewBox={`0 0 ${outline.w} ${outline.h}`}
+                        preserveAspectRatio="xMidYMid meet"
+                      >
+                        <polygon
+                          points={outline.points
+                            .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
+                            .join(" ")}
                           vectorEffect="non-scaling-stroke"
                         />
-                      ))}
-                    </svg>
-                  )}
-                  <span className="liveBadge" role="status">
-                    {outline
-                      ? automatic
-                        ? "Hold steady"
-                        : Math.hypot(
-                              (outline.points[2].x - outline.points[0].x) *
-                                outline.w,
-                              (outline.points[2].y - outline.points[0].y) *
-                                outline.h,
-                            ) <
-                            Math.min(
-                              900,
-                              Math.hypot(outline.w, outline.h) * 0.55,
-                            )
-                          ? "Move closer for finer text"
-                          : "Edges detected"
-                      : "Finding edges…"}
-                  </span>
-                  <button
-                    className="shutter"
-                    aria-label="Take picture"
-                    onClick={() => captureFrame(outline?.points)}
-                    style={{
-                      background: `conic-gradient(#38ebaf ${(outline?.progress ?? 0) * 360}deg,#ffffff73 0deg)`,
-                    }}
-                  >
-                    <Camera />
-                  </button>
-                </>
+                        {outline.points.map((p, i) => (
+                          <circle
+                            key={i}
+                            cx={p.x * outline.w}
+                            cy={p.y * outline.h}
+                            r={Math.max(outline.w, outline.h) * 0.009}
+                            vectorEffect="non-scaling-stroke"
+                          />
+                        ))}
+                      </svg>
+                    )}
+                    <span className="liveBadge" role="status">
+                      {outline
+                        ? automatic
+                          ? "Hold steady"
+                          : Math.hypot(
+                                (outline.points[2].x - outline.points[0].x) *
+                                  outline.w,
+                                (outline.points[2].y - outline.points[0].y) *
+                                  outline.h,
+                              ) <
+                              Math.min(
+                                900,
+                                Math.hypot(outline.w, outline.h) * 0.55,
+                              )
+                            ? "Move closer for finer text"
+                            : "Edges detected"
+                        : "Finding edges…"}
+                    </span>
+                  </>
+                )}
+              </div>
+              {live && (
+                <button
+                  className="shutter"
+                  aria-label="Take picture"
+                  onClick={() => captureFrame(outline?.points)}
+                  style={{
+                    background: `conic-gradient(#38ebaf ${(outline?.progress ?? 0) * 360}deg,#ffffff73 0deg)`,
+                  }}
+                >
+                  <Camera />
+                </button>
               )}
             </div>
             <div className="sourceControls">
               {live && devices.length > 1 && (
-                <select
-                  aria-label="Camera device"
-                  value={device}
-                  onChange={(e) => start(e.target.value)}
-                >
-                  {devices.map((d, i) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || "Camera " + (i + 1)}
-                    </option>
-                  ))}
-                </select>
+                <label className="devicePicker">
+                  <SwitchCamera />
+                  <select
+                    aria-label="Camera device"
+                    value={device}
+                    onChange={(e) => start(e.target.value)}
+                  >
+                    {devices.map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || "Camera " + (i + 1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
               <button
                 className={reviewing ? "outlineBtn" : "primary"}
@@ -879,21 +910,24 @@ export function Capture({
                 <label className="autoSnap">
                   <input
                     type="checkbox"
+                    aria-label="Auto capture when steady"
                     checked={automatic}
                     onChange={(e) => setAutomatic(e.target.checked)}
                   />
-                  Auto capture when steady
+                  <span>Auto capture when steady</span>
                 </label>
               )}
               {(live || connecting) && (
                 <button
+                  className="stopCamera"
+                  aria-label="Stop camera"
                   onClick={() => {
                     stop();
                     notify("Start your camera to resume the preview.");
                   }}
                 >
                   <CameraOff />
-                  Stop camera
+                  <span>Stop camera</span>
                 </button>
               )}
               <button
@@ -939,7 +973,21 @@ export function Capture({
                     });
                 }}
               />
-              <label>
+              {!reviewing && (
+                <div className="scanModes" role="group" aria-label="Scan mode">
+                  {modes.map(([name, Icon]) => (
+                    <button
+                      key={name}
+                      aria-pressed={mode === name}
+                      onClick={() => choose(name)}
+                    >
+                      <Icon />
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="modePicker">
                 <span>Scan mode</span>
                 <select
                   aria-label="Scan mode"
@@ -949,11 +997,9 @@ export function Capture({
                     if (shot && !live) change({ mode: e.target.value });
                   }}
                 >
-                  {["Document", "ID card", "Receipt", "Book spread"].map(
-                    (v) => (
-                      <option key={v}>{v}</option>
-                    ),
-                  )}
+                  {modes.map(([v]) => (
+                    <option key={v}>{v}</option>
+                  ))}
                 </select>
               </label>
               {!shot && (
@@ -981,7 +1027,7 @@ export function Capture({
                       onClick={() => go(i)}
                     >
                       <PhotoThumb image={item.image} />
-                      Photo {i + 1}
+                      <span>Photo {i + 1}</span>
                     </button>
                   ))}
                 </div>
@@ -996,33 +1042,35 @@ export function Capture({
                   <Trash2 />
                 </button>
               </div>
-              {geometry &&
-                Math.min(geometry.width, geometry.height) <
-                  (shot.mode === "ID card"
-                    ? 450
-                    : shot.mode === "Receipt"
-                      ? 550
-                      : 1000) && (
-                  <div className="scanResolution">
-                    <span>
-                      {geometry.width} × {geometry.height} px
-                    </span>
-                    <div>
-                      Small text may blur. Move closer
-                      <span className="scanAdvice">
-                        {" "}
-                        and keep all four corners in view, or choose a
-                        higher-resolution photo
+              <div className="scanNotices">
+                {geometry &&
+                  Math.min(geometry.width, geometry.height) <
+                    (shot.mode === "ID card"
+                      ? 450
+                      : shot.mode === "Receipt"
+                        ? 550
+                        : 1000) && (
+                    <div className="scanResolution">
+                      <span>
+                        {geometry.width} × {geometry.height} px
                       </span>
-                      .
+                      <div>
+                        Small text may blur. Move closer
+                        <span className="scanAdvice">
+                          {" "}
+                          and keep all four corners in view, or choose a
+                          higher-resolution photo
+                        </span>
+                        .
+                      </div>
                     </div>
-                  </div>
+                  )}
+                {shot.missed && (
+                  <p role="status" className="cropNotice">
+                    No clear paper outline found. Check the crop.
+                  </p>
                 )}
-              {shot.missed && (
-                <p role="status" className="cropNotice">
-                  No clear paper outline found. Check the crop.
-                </p>
-              )}
+              </div>
               <div className="scanSwitch" role="group" aria-label="Review view">
                 <button
                   aria-pressed={cropping}
@@ -1151,8 +1199,19 @@ export function Capture({
                               : ""}
                       {compareOriginal ? "Unfiltered" : shot.filter}
                     </span>
+                    <button
+                      className="inspectScan"
+                      aria-label={inspect ? "Fit scan" : "Zoom in on scan"}
+                      onClick={() => setInspect(!inspect)}
+                    >
+                      {inspect ? <ZoomOut /> : <ZoomIn />}
+                    </button>
                   </div>
-                  <div className="scanSurface">
+                  <div
+                    className="scanSurface"
+                    ref={inspectArea}
+                    data-zoom={inspect}
+                  >
                     <div className="capPhoto">
                       <canvas aria-label="Corrected preview" ref={preview} />
                       {shot.mode === "Book spread" && <div className="spine" />}
@@ -1264,7 +1323,11 @@ export function Capture({
               </div>
             </>
           ) : null}
-          {(busy || error) && <p role="status">{busy || error}</p>}
+          {(busy || error) && (
+            <p className="scanStatus" role="status">
+              {busy || error}
+            </p>
+          )}
         </div>
       </fieldset>
     </dialog>

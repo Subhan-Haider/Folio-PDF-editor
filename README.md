@@ -63,7 +63,7 @@ Tap the book button beside the zoom controls for **Reading mode**. Tap the penci
 
 On a phone in portrait, the bottom bar opens **Pages**, **Text**, **Capture**, **Properties** and **Tools**. Select an object to see its actions, swipe the action bar for more, or adjust opacity in **Properties**. In landscape, use the panel buttons in the editing toolbar.
 
-In the phone scanner, switch to **Crop** to adjust the four corners. Tap **Preview** to return to **Filters**, then **Add scans** to insert the reviewed batch.
+In the [mobile scanner](design/scan-mobile.png), pick a mode below the camera and use the round shutter or turn on **Auto**. In [Crop](design/crop-mobile.png), drag the corners to adjust the outline. Tap **Preview** to open [Filters](design/review-mobile.png). Use the magnifier to inspect fine print, drag to pan, and tap it again to fit the photo. **Add scans** inserts the reviewed batch.
 
 ## Page and file tools
 

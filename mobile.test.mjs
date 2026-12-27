@@ -89,10 +89,16 @@ try {
       await p.getByLabel("Close tool", { exact: true }).tap();
       await dock("Capture");
       const scanner = p.locator("dialog.capture");
+      await scanner.getByRole("button", { name: "ID card", exact: true }).tap();
+      assert.equal((await scanner.boundingBox()).height, height);
       await scanner
         .locator("input[type=file]")
         .setInputFiles("public/folio-180.png");
       await scanner.getByText("Photo 1").waitFor();
+      assert.equal(
+        await scanner.getByLabel("Scan mode", { exact: true }).inputValue(),
+        "ID card",
+      );
       await check("Scan review");
       await scanner.getByRole("button", { name: "Crop", exact: true }).tap();
       await scanner.locator(".corner").first().waitFor();
@@ -102,6 +108,13 @@ try {
       );
       await scanner.getByRole("button", { name: "Preview", exact: true }).tap();
       await scanner.getByLabel("Corrected preview").waitFor();
+      await scanner.getByLabel("Zoom in on scan").tap();
+      assert.ok(
+        await scanner
+          .locator("[data-zoom=true]")
+          .evaluate((el) => el.scrollWidth > el.clientWidth * 2),
+      );
+      await scanner.getByLabel("Fit scan").tap();
       assert.equal(await scanner.locator(".corner").first().isVisible(), false);
       await scanner.getByText("Natural", { exact: true }).tap();
       await scanner.getByLabel("Filter strength").fill("50");

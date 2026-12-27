@@ -103,7 +103,7 @@ try {
   await checkLight();
   await dialog.getByLabel("Remove photo").tap();
   await start("still");
-  await click("Capture");
+  await click("Take picture");
   await dialog.getByText("Photo 1").waitFor();
   assert.deepEqual(await events(), ["off", "stop"]);
   console.log(
