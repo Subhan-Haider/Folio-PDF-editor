@@ -1,5 +1,5 @@
 import { withProperties } from "./metadata";
-import { Live, Compare, Crop } from "./compare";
+import { Live, Compare, Crop, ScanPreview } from "./compare";
 import { useState, useEffect, useRef } from "react";
 import {
   X,
@@ -23,6 +23,11 @@ import {
   FileCode,
   Images,
   Check,
+  ScanLine,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
 } from "lucide-react";
 import { zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
@@ -39,8 +44,10 @@ import {
 } from "./pipeline";
 import { read, save, Sheet } from "./engine";
 import { rotateSheet, uid, dims } from "./art";
+import "./scan-pages.css";
 import { Sort } from "./sort";
 type Props = {
+  camera: () => void;
   tool: string;
   file: Source;
   pages: Sheet[];
@@ -101,6 +108,7 @@ const sizeText = (b: number) =>
     ? (b / 1048576).toFixed(2) + " MB"
     : (b / 1024).toFixed(1) + " KB";
 export function Workbench({
+  camera,
   tool,
   file,
   pages,
@@ -612,7 +620,7 @@ export function Workbench({
     </div>
   );
   const adjustable = organize && mode !== "Pages";
-  const raster = scan || filter || (compress && level !== "Lossless");
+  const raster = filter || (compress && level !== "Lossless");
   const visualOutput =
     result &&
     ((imageFormats.includes(mode) && mode !== "tiff") || mode === "html");
@@ -635,7 +643,9 @@ export function Workbench({
     >
       <div className="benchTitle">
         <h2>
-          {exp ? (
+          {scan ? (
+            <ScanLine />
+          ) : exp ? (
             <Download />
           ) : merge ? (
             <Files />
@@ -647,13 +657,32 @@ export function Workbench({
             <LayoutGrid />
           ) : null}
           {tool}
-          {merge || split || organize ? " pages" : ""}
+          {merge || split || organize || scan ? " pages" : ""}
         </h2>
         <button aria-label="Close tool" disabled={!!busy} onClick={close}>
           <X />
         </button>
       </div>
       <fieldset disabled={!!busy}>
+        {scan && (
+          <ScanPages
+            file={file}
+            pages={pages}
+            index={index}
+            sheet={sheet}
+            camera={camera}
+            selection={groupsList[0] ?? []}
+            text={text}
+            setText={V}
+            dpi={dpi}
+            setDpi={D}
+            preview={result?.preview}
+            status={busy || error || invalid}
+            prepare={() => run(generate)}
+            applyScan={() => run(confirmChanges)}
+            reset={() => R(undefined)}
+          />
+        )}
         {merge && (
           <>
             <input
@@ -931,7 +960,7 @@ export function Workbench({
             </div>
           </>
         )}
-        {!split && !merge && !organize && (
+        {!split && !merge && !organize && !scan && (
           <>
             {exp && (
               <>
@@ -1141,13 +1170,6 @@ export function Workbench({
                 </label>
               </div>
             )}
-            {scan && (
-              <p>
-                OpenCV detects paper edges and corrects perspective, or
-                straightens using detected lines. Check overlay alignment before
-                applying.
-              </p>
-            )}
             {convert && mode === "docx" && (
               <label>
                 <input
@@ -1218,14 +1240,12 @@ export function Workbench({
               <p>
                 {compress
                   ? "JPEG compression flattens the selected pages, including text and forms. Choose Lossless to keep vectors."
-                  : filter
-                    ? "The local server rasterizes page backgrounds. Editor objects stay editable."
-                    : "Page backgrounds will be rasterized. Editor objects remain editable. After perspective correction, run OCR again."}
+                  : "The local server rasterizes page backgrounds. Editor objects stay editable."}
               </p>
             )}
           </>
         )}
-        {((!organize && !split && !merge) || adjustable) && (
+        {((!organize && !split && !merge && !scan) || adjustable) && (
           <>
             <div
               className={
@@ -1247,7 +1267,7 @@ export function Workbench({
                   className="primary"
                   onClick={() => run(generate)}
                 >
-                  {adjustable || filter || scan
+                  {adjustable || filter
                     ? "Preview changes"
                     : exp && convert
                       ? "Prepare " +
@@ -1337,7 +1357,7 @@ export function Workbench({
             {exp ? null : result?.preview ? (
               <div className="comparisons">
                 {result.preview.pages.map((p, i) =>
-                  (filter || compress || scan) && groupsList[0]?.[i] ? (
+                  (filter || compress) && groupsList[0]?.[i] ? (
                     <Compare
                       key={p.id}
                       filtered={filter}
@@ -1387,7 +1407,7 @@ export function Workbench({
           </>
         )}
       </fieldset>
-      {(busy || error || invalid) && (
+      {!scan && (busy || error || invalid) && (
         <div role="status" className="notice">
           {busy || error || invalid}
         </div>
@@ -1448,6 +1468,208 @@ function Output({
           <img key={u} alt="Converted page" width={250} src={u} />
         ),
       )}
+    </div>
+  );
+}
+
+function ScanPages({
+  file,
+  pages,
+  index,
+  sheet,
+  camera,
+  selection,
+  text,
+  setText,
+  dpi,
+  setDpi,
+  preview,
+  prepare,
+  applyScan,
+  reset,
+  status,
+}: Pick<Props, "file" | "pages" | "index" | "sheet" | "camera"> & {
+  selection: Sheet[];
+  text: string;
+  setText: (value: string) => void;
+  dpi: number;
+  setDpi: (value: number) => void;
+  preview?: Source;
+  prepare: () => void;
+  applyScan: () => void;
+  reset: () => void;
+  status: string;
+}) {
+  const [active, setActive] = useState(pages[index].id);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const offset = Math.max(
+    0,
+    selection.findIndex((p) => p.id === active),
+  );
+  const page = selection[offset];
+  const result = preview?.pages[offset];
+  const current = String(page ? pages.indexOf(page) + 1 : index + 1);
+  const validDpi = dpi >= 36 && dpi <= 400;
+  return (
+    <div className="pdfScan">
+      <div
+        className="scanWorkspace"
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          start.current =
+            event.touches.length === 1 &&
+            !(event.target as Element).closest("button,input")
+              ? { x: touch.clientX, y: touch.clientY }
+              : null;
+        }}
+        onTouchCancel={() => {
+          start.current = null;
+        }}
+        onTouchEnd={(event) => {
+          const origin = start.current;
+          start.current = null;
+          if (!origin) return;
+          const touch = event.changedTouches[0];
+          const dx = touch.clientX - origin.x;
+          const target = selection[offset + (dx < 0 ? 1 : -1)];
+          if (
+            target &&
+            Math.abs(dx) > 48 &&
+            Math.abs(dx) > 2 * Math.abs(touch.clientY - origin.y)
+          )
+            setActive(target.id);
+        }}
+      >
+        {page && result && preview ? (
+          <Compare
+            key={page.id}
+            scan
+            page={page}
+            file={file}
+            result={result}
+            doc={preview.doc}
+            sheet={sheet}
+          />
+        ) : page ? (
+          <ScanPreview page={page} file={file} sheet={sheet} />
+        ) : (
+          <div className="emptyScan">
+            Enter a valid page range to see the preview.
+          </div>
+        )}
+        {status && (
+          <div role="status" className="scanMessage">
+            {status}
+          </div>
+        )}
+        {page && (
+          <div className="scanPager">
+            <button
+              aria-label="Previous selected page"
+              disabled={!offset}
+              onClick={() => setActive(selection[offset - 1].id)}
+            >
+              <ChevronLeft />
+            </button>
+            <span aria-live="polite">
+              Page {pages.indexOf(page) + 1}{" "}
+              <small>{selection.length} selected</small>
+            </span>
+            <button
+              aria-label="Next selected page"
+              disabled={offset >= selection.length - 1}
+              onClick={() => setActive(selection[offset + 1].id)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="pdfScanControls">
+        {!preview ? (
+          <>
+            <button className="scanNew" onClick={camera}>
+              <Camera />
+              Camera or gallery
+              <ChevronRight />
+            </button>
+            <div className="scanHeading">Straighten PDF pages</div>
+            <div className="scanScope">
+              <button
+                aria-pressed={text === current}
+                onClick={() => {
+                  setActive(page?.id ?? pages[index].id);
+                  setText(current);
+                }}
+              >
+                Current page
+              </button>
+              <button aria-pressed={!text.trim()} onClick={() => setText("")}>
+                All pages
+              </button>
+            </div>
+            <div className="scanFields">
+              <label>
+                Pages
+                <input
+                  aria-label="Page ranges"
+                  placeholder="All or 1, 3-5"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              </label>
+              <label>
+                Resolution (DPI)
+                <input
+                  aria-label="Resolution (DPI)"
+                  type="number"
+                  inputMode="numeric"
+                  min="36"
+                  max="400"
+                  value={dpi || ""}
+                  onChange={(e) => setDpi(+e.target.value)}
+                />
+              </label>
+            </div>
+            {!validDpi && <span role="alert">Choose 36–400 DPI.</span>}
+            <p>The local server corrects tilt and perspective.</p>
+          </>
+        ) : (
+          <>
+            <div className="scanHeading">Check the result</div>
+            <p>
+              Check text and object alignment on each selected page. Drag the
+              divider in Compare to see what changed.
+            </p>
+            <p>
+              Page backgrounds become images. Objects stay editable. Run OCR
+              again after applying.
+            </p>
+          </>
+        )}
+        <div className="scanCommit">
+          {preview ? (
+            <>
+              <button className="outlineBtn" onClick={reset}>
+                Adjust
+              </button>
+              <button className="primary" onClick={applyScan}>
+                <Check />
+                Apply changes
+              </button>
+            </>
+          ) : (
+            <button
+              disabled={!page || !validDpi}
+              className="primary"
+              onClick={prepare}
+            >
+              <Eye />
+              Preview changes
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

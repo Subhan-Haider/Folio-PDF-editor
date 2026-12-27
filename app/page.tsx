@@ -979,6 +979,7 @@ export default function Editor() {
         panel && (
           <Workbench
             key={panel}
+            camera={() => Panel("Camera")}
             tool={panel}
             file={file}
             pages={pages}

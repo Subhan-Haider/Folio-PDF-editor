@@ -351,11 +351,12 @@
   }
   main .capture .sourceControls .devicePicker {
     display: grid;
+    grid-area: frame;
     place-items: center;
     position: absolute;
     z-index: 2;
     right: calc(var(--edge) + 24px);
-    bottom: 110px;
+    bottom: 22px;
     width: 44px;
     height: 44px;
     background: #1b1e32da;
