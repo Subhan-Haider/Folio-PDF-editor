@@ -477,13 +477,35 @@ main dialog.capture {
   font-size: 12px;
   color: var(--blue);
 }
+.scanStrength {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 12px;
+  min-height: 24px;
+}
+.scanStrength input {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.scanStrength output {
+  min-width: 44px;
+  text-align: right;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
 .scanLooks {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
 .capture .scanLooks button {
+  white-space: normal;
+  min-width: 0;
   position: relative;
   flex-direction: column;
   padding: 4px 4px 7px;
@@ -571,7 +593,7 @@ main dialog.capture {
     font-size: 13px;
   }
   .scanLooks {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
   }
   .capture .scanLooks button {

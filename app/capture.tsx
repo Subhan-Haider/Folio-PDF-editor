@@ -29,6 +29,7 @@ import { looks, scanFilter, type Look } from "./scan-filter";
 type Point = { x: number; y: number };
 type Shot = {
   filter: Look;
+  strength: number;
   image: HTMLCanvasElement;
   points: Point[];
   mode: string;
@@ -76,14 +77,15 @@ function correct({ image, points, mode }: Shot, limit: number) {
     y: y * (h - 1),
   }));
   const length = (v: Point, u: Point) => Math.hypot(v.x - u.x, v.y - u.y);
-  let width = Math.max(length(a, b), length(d, c)),
-    height = Math.max(length(a, d), length(b, c));
+  // Distances between pixel centers exclude the final pixel.
+  let width = 1 + Math.max(length(a, b), length(d, c)),
+    height = 1 + Math.max(length(a, d), length(b, c));
   if (mode === "ID card") {
     if (width >= height) height = width / 1.586;
     else width = height / 1.586;
   }
   const scale = Math.min(1, limit / Math.max(width, height));
-  const out = canvas(width * scale, height * scale),
+  const out = canvas(Math.round(width * scale), Math.round(height * scale)),
     ctx = out.getContext("2d")!,
     pixels = ctx.createImageData(out.width, out.height);
   const data = image.getContext("2d")!.getImageData(0, 0, w, h).data;
@@ -319,6 +321,7 @@ export function Capture({
       stream.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+  const quickRender = useRef<ReturnType<typeof scanFilter> | null>(null);
   useEffect(() => {
     if (!shot || live || connecting) return;
     const draw = (c: HTMLCanvasElement, image: HTMLCanvasElement) => {
@@ -330,7 +333,7 @@ export function Capture({
     const crop = correct(shot, 540),
       render = scanFilter(crop, shot.mode),
       sample = canvas(1, 1);
-    render(preview.current!, shot.filter);
+    quickRender.current = render;
     if (corner !== null) return;
     setSamples(
       looks.map((look) => {
@@ -345,12 +348,20 @@ export function Capture({
         return thumb.toDataURL();
       }),
     );
-    if (Math.max(shot.image.width, shot.image.height) > 540) {
+  }, [shot?.image, shot?.points, shot?.mode, live, connecting, corner]);
+  useEffect(() => {
+    if (!shot || live || connecting) return;
+    quickRender.current?.(preview.current!, shot.filter, shot.strength);
+    if (
+      corner === null &&
+      Math.max(shot.image.width, shot.image.height) > 540
+    ) {
       const timer = setTimeout(
         () =>
           scanFilter(correct(shot, 2400), shot.mode)(
             preview.current!,
             shot.filter,
+            shot.strength,
           ),
         180,
       );
@@ -442,6 +453,7 @@ export function Capture({
       image: c,
       mode,
       filter: "Auto",
+      strength: 100,
       points: detected ?? full(),
       missed: !detected,
     };
@@ -473,19 +485,32 @@ export function Capture({
     for (const [i, s] of shots.entries()) {
       B("Correcting photo " + (i + 1) + " of " + shots.length);
       const out = canvas(1, 1);
-      scanFilter(correct(s, 2400), s.mode)(out, s.filter);
+      scanFilter(correct(s, 2400), s.mode)(out, s.filter, s.strength);
+      const lossless =
+        s.filter === "Original" ||
+        s.strength === 0 ||
+        (s.filter === "Black & white" && s.strength === 100);
+      const mime = lossless ? "image/png" : "image/jpeg";
       const count = s.mode === "Book spread" ? 2 : 1;
       for (let j = 0; j < count; j++) {
-        const page = canvas(out.width / count, out.height);
-        page.getContext("2d")!.drawImage(out, -j * page.width, 0);
+        const start = Math.floor((j * out.width) / count);
+        const page = canvas(
+          Math.floor(((j + 1) * out.width) / count) - start,
+          out.height,
+        );
+        page.getContext("2d")!.drawImage(out, -start, 0);
         const data = await new Promise<Blob | null>((resolve) =>
-          page.toBlob(resolve, "image/jpeg", 0.95),
+          page.toBlob(resolve, mime, 0.95),
         );
         if (!data) throw Error("Could not encode page.");
         files.push(
-          new File([data], "Scan-" + (files.length + 1) + ".jpg", {
-            type: "image/jpeg",
-          }),
+          new File(
+            [data],
+            "Scan-" + (files.length + 1) + (lossless ? ".png" : ".jpg"),
+            {
+              type: mime,
+            },
+          ),
         );
       }
     }
@@ -833,9 +858,18 @@ export function Capture({
               Filters
               {shots.length > 1 && (
                 <button
-                  disabled={shots.every((s) => s.filter === shot.filter)}
+                  disabled={shots.every(
+                    (s) =>
+                      s.filter === shot.filter && s.strength === shot.strength,
+                  )}
                   onClick={() =>
-                    set(shots.map((s) => ({ ...s, filter: shot.filter })))
+                    set(
+                      shots.map((s) => ({
+                        ...s,
+                        filter: shot.filter,
+                        strength: shot.strength,
+                      })),
+                    )
                   }
                 >
                   <Layers />
@@ -848,7 +882,12 @@ export function Capture({
                 <button
                   key={look}
                   aria-pressed={shot.filter === look}
-                  onClick={() => change({ filter: look })}
+                  onClick={() =>
+                    change({
+                      filter: look,
+                      strength: look === shot.filter ? shot.strength : 100,
+                    })
+                  }
                 >
                   {samples[i] && <img src={samples[i]} alt="" />}
                   {shot.filter === look && <Check />}
@@ -856,6 +895,24 @@ export function Capture({
                 </button>
               ))}
             </div>
+            {shot.filter === "Original" ? (
+              <div className="scanStrength">
+                Original colors · Crop and perspective correction only
+              </div>
+            ) : (
+              <label className="scanStrength">
+                Strength
+                <input
+                  aria-label="Filter strength"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={shot.strength}
+                  onChange={(e) => change({ strength: +e.target.value })}
+                />
+                <output>{shot.strength}%</output>
+              </label>
+            )}
             <div className="capRow reviewActions">
               <button
                 onClick={() => {

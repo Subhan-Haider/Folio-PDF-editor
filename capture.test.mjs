@@ -45,7 +45,7 @@ try {
       image.data.fill(light ? 250 : 5, i, i + 3);
       image.data[i + 3] = 255;
     }
-  await widget.locator("input").setInputFiles([
+  await widget.locator("input[type=file]").setInputFiles([
     {
       name: "page.png",
       mimeType: "image/png",

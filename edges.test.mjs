@@ -62,7 +62,7 @@ try {
       },
       { bg, fg, points, i },
     );
-    await widget.locator("input").setInputFiles({
+    await widget.locator("input[type=file]").setInputFiles({
       name: "sheet.png",
       mimeType: "image/png",
       buffer: Buffer.from(url.split(",")[1], "base64"),

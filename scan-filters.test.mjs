@@ -1,5 +1,9 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { PDFDocument, PDFRawStream, PDFName } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import { inflateSync } from "node:zlib";
+import sharp from "sharp";
 const browser = await chromium.launch({ channel: "msedge" });
 try {
   const page = await browser.newPage();
@@ -33,13 +37,11 @@ try {
     return c.toDataURL().split(",")[1];
   });
   const dialog = page.locator("dialog.capture");
-  await dialog
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "card.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(data, "base64"),
-    });
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "card.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(data, "base64"),
+  });
   const click = (name) =>
     dialog.getByRole("button", { name, exact: true }).click();
   await click("Full image");
@@ -52,12 +54,14 @@ try {
     "Black & white",
     "Grayscale",
     "Vivid",
+    "Natural",
+    "Sharpen",
   ]) {
     await click(look);
     await page.waitForFunction(
       () =>
         document.querySelector('[aria-label="Corrected preview"]').width ===
-        799,
+        800,
     );
     const values = await preview.evaluate((c) => {
       const ctx = c.getContext("2d");
@@ -73,6 +77,43 @@ try {
     scores[look] = values;
   }
   console.log(scores);
+  await dialog.getByLabel("Filter strength").fill("50");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Corrected preview"]').width === 800,
+  );
+  await dialog.getByLabel("Filter strength").fill("0");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Corrected preview"]').width === 800,
+  );
+  const zero = await preview.evaluate((c) => c.toDataURL());
+  await click("Original");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Corrected preview"]').width === 800,
+  );
+  assert.equal(await preview.evaluate((c) => c.toDataURL()), zero);
+  await click("Add scans");
+  await dialog.waitFor({ state: "detached" });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTitle("Download PDF", { exact: true }).click(),
+  ]);
+  const pdf = await PDFDocument.load(await readFile(await download.path()));
+  const image = pdf.context
+    .enumerateIndirectObjects()
+    .map(([, obj]) => obj)
+    .find(
+      (obj) =>
+        obj instanceof PDFRawStream &&
+        obj.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"),
+    );
+  const original = await sharp(Buffer.from(data, "base64"))
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+  assert.ok(inflateSync(image.contents).equals(original));
   for (const look of ["Auto", "Whiten", "Black & white"]) {
     for (const i of [0, 1])
       assert.ok(scores[look][i] > scores.Original[i], look);

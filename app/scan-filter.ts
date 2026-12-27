@@ -1,6 +1,8 @@
 export const looks = [
-  "Auto",
   "Original",
+  "Auto",
+  "Natural",
+  "Sharpen",
   "Vivid",
   "Grayscale",
   "Black & white",
@@ -82,11 +84,11 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
   const detailRadius = Math.max(1, Math.round(radius / 10));
   const card = mode === "ID card";
   const paper = paperMap(gray, w, h, radius * 3);
-  return (target: HTMLCanvasElement, look: Look) => {
+  return (target: HTMLCanvasElement, look: Look, strength = 100) => {
     target.width = w;
     target.height = h;
     const ctx = target.getContext("2d")!;
-    if (look === "Original") {
+    if (look === "Original" || strength === 0) {
       ctx.drawImage(image, 0, 0);
       return;
     }
@@ -117,7 +119,12 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
           Math.max(0, Math.min(55, 249 - paper(x, y))) * Math.min(1, v / 160);
         let light = v + sharpen,
           saturation = 1;
-        if (look === "Vivid") {
+        if (look === "Natural") {
+          // Lift midtones gently without changing hue or clipping highlights.
+          light = v + 0.25 * sharpen + 14 * Math.sin((Math.PI * v) / 255);
+        } else if (look === "Sharpen") {
+          light = v + 1.4 * sharpen;
+        } else if (look === "Vivid") {
           light += (v - 130) * 0.09;
           saturation = 1.32;
         } else if (look === "Whiten") {
@@ -136,6 +143,11 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
         for (let c = 0; c < 3; c++)
           out[j + c] = light + (rgba[j + c] - v) * saturation;
       }
+    if (strength < 100) {
+      const amount = strength / 100;
+      for (let i = 0; i < out.length; i++)
+        out[i] = rgba[i] + amount * (out[i] - rgba[i]);
+    }
     ctx.putImageData(pixels, 0, 0);
   };
 }
