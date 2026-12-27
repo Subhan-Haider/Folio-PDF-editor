@@ -1,5 +1,15 @@
 import "./style.css";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/roboto";
+import "@fontsource-variable/montserrat";
+import "@fontsource-variable/open-sans";
+import "@fontsource-variable/nunito";
+import "@fontsource-variable/raleway";
+import "@fontsource-variable/lora";
+import "@fontsource-variable/merriweather";
+import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/caveat";
 export const viewport = {
   width: "device-width",
   initialScale: 1,

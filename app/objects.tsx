@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ColorPicker } from "./color-picker";
 import {
   BoxSelect,
   Scissors,
@@ -821,6 +822,7 @@ export function useObjects({
                 <select
                   aria-label="Font"
                   value={first.font || "Arial"}
+                  style={{ fontFamily: first.font || "Arial" }}
                   onChange={(e) => typography({ font: e.target.value })}
                 >
                   {[
@@ -829,8 +831,21 @@ export function useObjects({
                     "Times New Roman",
                     "Courier New",
                     "Verdana",
+                    "Inter Variable",
+                    "Roboto Variable",
+                    "Montserrat Variable",
+                    "Open Sans Variable",
+                    "Nunito Variable",
+                    "Raleway Variable",
+                    "Lora Variable",
+                    "Merriweather Variable",
+                    "Playfair Display Variable",
+                    "JetBrains Mono Variable",
+                    "Caveat Variable",
                   ].map((f) => (
-                    <option key={f}>{f}</option>
+                    <option key={f} value={f} style={{ fontFamily: f }}>
+                      {f.replace(/ Variable$/, "")}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -865,29 +880,10 @@ export function useObjects({
             </fieldset>
           )}
           {selected.length === 1 && first.kind !== "Image" && (
-            <label>
-              Color
-              <input
-                aria-label="Object color"
-                type="color"
-                disabled={locked}
-                value={first.color}
-                onChange={async (e) => {
-                  const color = e.target.value;
-                  try {
-                    const art = await artwork(
-                      first.kind,
-                      first.value,
-                      color,
-                      first,
-                    );
-                    update({ color, src: art.src });
-                  } catch {
-                    error("Could not change color");
-                  }
-                }}
-              />
-            </label>
+            <ColorPicker value={first.color} disabled={locked} apply={async color => {
+              const art = await artwork(first.kind, first.value, color, first);
+              update({ color, src: art.src });
+            }} />
           )}
           {pages.length > 1 && (
             <label>

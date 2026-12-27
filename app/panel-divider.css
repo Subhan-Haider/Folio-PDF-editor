@@ -1,0 +1,35 @@
+.panelDivider { display: none; }
+@media (min-width: 960px) {
+  main section > aside:not(.tools) {
+    flex: 0 0 min(var(--panel-left, 202px), 28vw);
+  }
+  main section > aside.tools {
+    flex: 0 0 min(var(--panel-right, 274px), 34vw);
+  }
+  main:not(.reading) .panelDivider {
+    display: grid;
+    place-items: center;
+    position: relative;
+    z-index: 3;
+    flex: 0 0 9px;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+  }
+  .panelDivider.left { margin-inline: -1px -8px; }
+  .panelDivider.right { margin-inline: -1px -8px; }
+  .panelDivider::before {
+    content: "";
+    width: 3px;
+    height: 36px;
+    border-radius: 4px;
+    background: var(--muted);
+    opacity: .4;
+  }
+  .panelDivider:is(:hover,:active,:focus-visible)::before {
+    background: var(--blue);
+    opacity: 1;
+    height: 100%;
+  }
+}

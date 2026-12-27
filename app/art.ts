@@ -104,6 +104,8 @@ export async function artwork(
           (style.italic ? "italic " : "") +
           "22px " +
           (style.font || "Arial");
+    // Wait for the selected face before measuring and rasterizing the PDF mark.
+    if (style.font?.endsWith(" Variable")) await document.fonts.load(font, value);
     ctx.font = font;
     const lines = value.split("\n"),
       pad = signed(kind) ? 18 : 10,

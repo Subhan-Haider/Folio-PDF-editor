@@ -43,6 +43,7 @@ import { get, set, del } from "idb-keyval";
 import { Workbench } from "./workbench";
 import { join, source, openSource, accept, type DynamicForm } from "./pipeline";
 import { FormViewer } from "./form-viewer";
+import { PanelDivider } from "./panel-divider";
 import { Sort } from "./sort";
 import {
   Camera,
@@ -335,6 +336,15 @@ export default function Editor() {
     E(e instanceof Error ? e.message : "Unable to process this file");
   }
   const [form, setForm] = useState<DynamicForm>();
+  useEffect(() => {
+    if (form) return;
+    function reopen() {
+      // Forward after closing a form has no live PDF document to render.
+      if (location.pathname.startsWith("/editor/")) location.reload();
+    }
+    window.addEventListener("popstate", reopen);
+    return () => window.removeEventListener("popstate", reopen);
+  }, [form]);
   async function open(f?: File, files?: File[]) {
     if (
       file &&
@@ -355,7 +365,10 @@ export default function Editor() {
       } else {
         const result = await openSource(files || [f]);
         if ("kind" in result) {
-          if (id === seq.current) setForm(result);
+          if (id === seq.current) {
+            window.history.pushState(null, "", "/editor/" + encodeURIComponent(result.name));
+            setForm(result);
+          }
           else await result.doc.destroy();
           return;
         }
@@ -429,7 +442,7 @@ export default function Editor() {
     function key(e: KeyboardEvent) {
       if (
         panel ||
-        document.querySelector("dialog[open]") ||
+        document.querySelector("dialog[open], .formViewer") ||
         e.target instanceof HTMLInputElement
       )
         return;
@@ -681,6 +694,14 @@ export default function Editor() {
       : [{ name: "Merge PDFs", run: () => picker.current?.click() }]),
   ];
   const rotate = (a: number) => patch(rotateSheet(s, a));
+  if (form) return (
+    <main className={dark ? "dark" : ""}>
+      <FormViewer form={form} onClose={() => {
+        setForm(undefined);
+        void form.doc.destroy();
+      }} />
+    </main>
+  );
   return (
     <main
       className={[
@@ -707,15 +728,6 @@ export default function Editor() {
         }
       }}
     >
-      {form && (
-        <FormViewer
-          form={form}
-          onClose={() => {
-            setForm(undefined);
-            void form.doc.destroy();
-          }}
-        />
-      )}
       <input
         hidden
         type="file"
@@ -1174,6 +1186,7 @@ export default function Editor() {
             </div>
           </aside>
         )}
+        {file && left && <PanelDivider side="left" />}
         <article
           ref={area}
           aria-label="Document"
@@ -1301,6 +1314,7 @@ export default function Editor() {
             </Home>
           )}
         </article>
+        {right && s && <PanelDivider side="right" />}
         {right && s && (
           <aside aria-label="Properties" className="tools">
             <div className="panelHead">

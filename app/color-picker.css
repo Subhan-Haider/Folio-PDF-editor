@@ -1,0 +1,28 @@
+.folioColors:popover-open {
+  position: fixed;
+  inset: 76px 16px auto auto;
+  width: min(272px, 94vw);
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px #10162a24;
+}
+.folioColors .colorRow { display: flex; gap: 7px; align-items: center; }
+.folioColors .colorRow :is(input,button) {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-width: 0;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 3px;
+  justify-content: center;
+}
+.folioColors .colorRow input:not([type]) { flex: 1; font: 14px monospace; padding: 6px; }
+.folioColors small { font-size: 12px; color: var(--muted); }

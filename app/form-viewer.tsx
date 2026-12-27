@@ -12,6 +12,7 @@ import {
 import { loadPdf } from "./engine";
 import { send, type DynamicForm } from "./pipeline";
 import "./form-viewer.css";
+import { ColorPicker } from "./color-picker";
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 const controls = (layer: Element) =>
@@ -103,7 +104,6 @@ export function FormViewer({
   form: DynamicForm;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const edits = useRef<Edits>(new Map());
@@ -118,15 +118,12 @@ export function FormViewer({
   const scale = Math.min(1.4, available / size.width) * zoom;
 
   useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
     const observer = new ResizeObserver(([entry]) =>
       setAvailable(entry.contentRect.width),
     );
     observer.observe(pane.current!);
     return () => {
       observer.disconnect();
-      el.close();
     };
   }, []);
 
@@ -197,12 +194,24 @@ export function FormViewer({
     };
   }, [form, page]);
 
+  useEffect(() => {
+    const path = location.pathname;
+    const title = document.title;
+    document.title = form.name + " | Folio";
+    function back() {
+      if (saving || (dirty && !confirm("Close this form and discard unsaved entries?"))) {
+        history.pushState(null, "", path);
+      } else onClose();
+    }
+    window.addEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      document.title = title;
+    };
+  }, [form.name, dirty, saving, onClose]);
+
   function close() {
-    if (
-      !saving &&
-      (!dirty || confirm("Close this form and discard unsaved entries?"))
-    )
-      onClose();
+    if (!saving) history.back();
   }
   async function save() {
     if (!dirty || saving || !form.canFill) return;
@@ -220,15 +229,12 @@ export function FormViewer({
   }
 
   return (
-    <dialog
+    <div
       className="formViewer"
-      ref={dialog}
+      role="region"
       aria-label="Dynamic PDF form"
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
       onKeyDown={(event) => {
+        if (event.key === "Escape") close();
         if (
           (event.ctrlKey || event.metaKey) &&
           event.key.toLowerCase() === "s"
@@ -242,6 +248,7 @@ export function FormViewer({
         <FileText />
         <b title={form.name}>{form.name}</b>
         <span>{form.canFill ? "XFA form" : "Read only"}</span>
+        <ColorPicker />
         <button
           className="outlineBtn"
           onClick={() => send(form.bytes, form.name)}
@@ -323,6 +330,6 @@ export function FormViewer({
           <Plus />
         </button>
       </div>
-    </dialog>
+    </div>
   );
 }
