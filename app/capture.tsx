@@ -18,16 +18,8 @@ import {
 } from "lucide-react";
 import "./capture.css";
 import { detect } from "./edges";
+import { looks, scanFilter, type Look } from "./scan-filter";
 type Point = { x: number; y: number };
-const looks = [
-  "Auto",
-  "Original",
-  "Vivid",
-  "Grayscale",
-  "Black & white",
-  "Whiten",
-] as const;
-type Look = (typeof looks)[number];
 type Shot = {
   filter: Look;
   image: HTMLCanvasElement;
@@ -134,71 +126,6 @@ function correct({ image, points, mode }: Shot, limit: number) {
     }
   ctx.putImageData(pixels, 0, 0);
   return out;
-}
-// Measure the cropped paper, excluding the desk and any camera letterboxing.
-function scanLevels(image: HTMLCanvasElement) {
-  const sample = canvas(120, 120);
-  const ctx = sample.getContext("2d")!;
-  ctx.drawImage(image, 0, 0, 120, 120);
-  const data = ctx.getImageData(0, 0, 120, 120).data;
-  const histogram = new Uint32Array(256);
-  for (let i = 0; i < data.length; i += 4)
-    histogram[(data[i] + 2 * data[i + 1] + data[i + 2]) >> 2]++;
-  function percentile(fraction: number) {
-    let count = 0;
-    for (let i = 0; i < 256; i++) {
-      count += histogram[i];
-      if (count >= fraction * 14400) return i;
-    }
-    return 255;
-  }
-  const black = Math.min(32, percentile(0.02)),
-    white = Math.max(180, percentile(0.94));
-  return {
-    black,
-    white,
-    threshold: (white + Math.min(110, percentile(0.08))) / 2,
-  };
-}
-function applyLook(
-  image: HTMLCanvasElement,
-  look: Look,
-  mode: string,
-  levels: ReturnType<typeof scanLevels>,
-) {
-  if (look === "Original") return image;
-  const ctx = image.getContext("2d")!;
-  const pixels = ctx.getImageData(0, 0, image.width, image.height),
-    d = pixels.data;
-  const { black, white, threshold } = levels;
-  for (let i = 0; i < d.length; i += 4) {
-    const gray = (d[i] + 2 * d[i + 1] + d[i + 2]) / 4;
-    for (let j = i; j < i + 3; j++) {
-      const v = d[j];
-      switch (look) {
-        case "Auto":
-          d[j] =
-            mode === "Receipt"
-              ? gray * 1.35 - 36
-              : ((v - black) * 255) / (white - black);
-          break;
-        case "Vivid":
-          d[j] = (v - gray) * 1.32 + gray * 1.1 - 12;
-          break;
-        case "Grayscale":
-          d[j] = gray;
-          break;
-        case "Black & white":
-          d[j] = gray >= threshold ? 255 : 0;
-          break;
-        case "Whiten":
-          d[j] = v + Math.max(0, gray - 120) * 0.55;
-          break;
-      }
-    }
-  }
-  ctx.putImageData(pixels, 0, 0);
-  return image;
 }
 export function Capture({
   submit,
@@ -363,20 +290,33 @@ export function Capture({
     };
     draw(original.current!, shot.image);
     const crop = correct(shot, 540),
-      levels = scanLevels(crop);
+      render = scanFilter(crop, shot.mode),
+      sample = canvas(1, 1);
     setSamples(
       looks.map((look) => {
+        render(sample, look);
         const thumb = canvas(132, 76);
         const scale = Math.max(132 / crop.width, 76 / crop.height);
         const w = crop.width * scale,
           h = crop.height * scale;
         thumb
           .getContext("2d")!
-          .drawImage(crop, (132 - w) / 2, (76 - h) / 2, w, h);
-        return applyLook(thumb, look, shot.mode, levels).toDataURL();
+          .drawImage(sample, (132 - w) / 2, (76 - h) / 2, w, h);
+        return thumb.toDataURL();
       }),
     );
-    draw(preview.current!, applyLook(crop, shot.filter, shot.mode, levels));
+    render(preview.current!, shot.filter);
+    if (Math.max(shot.image.width, shot.image.height) > 540) {
+      const timer = setTimeout(
+        () =>
+          scanFilter(correct(shot, 2400), shot.mode)(
+            preview.current!,
+            shot.filter,
+          ),
+        180,
+      );
+      return () => clearTimeout(timer);
+    }
   }, [shot, live, connecting]);
   function change(p: Partial<Shot>) {
     set(shots.map((s, i) => (i === index ? { ...s, ...p } : s)));
@@ -493,13 +433,9 @@ export function Capture({
     const files: File[] = [];
     for (const [i, s] of shots.entries()) {
       B("Correcting photo " + (i + 1) + " of " + shots.length);
-      const out = applyLook(
-          correct(s, 2400),
-          s.filter,
-          s.mode,
-          scanLevels(correct(s, 540)),
-        ),
-        count = s.mode === "Book spread" ? 2 : 1;
+      const out = canvas(1, 1);
+      scanFilter(correct(s, 2400), s.mode)(out, s.filter);
+      const count = s.mode === "Book spread" ? 2 : 1;
       for (let j = 0; j < count; j++) {
         const page = canvas(out.width / count, out.height);
         page.getContext("2d")!.drawImage(out, -j * page.width, 0);
