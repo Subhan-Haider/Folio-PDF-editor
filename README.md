@@ -1,16 +1,72 @@
-<img src="public/folio-180.png" alt="" width="72" height="72">
+<p align="center">
+  <a href="https://pdf.subhanh.com/"><img src="public/folio-180.png" alt="Open Folio" width="76" height="76"></a>
+</p>
 
-# Folio PDF Editor
+<h1 align="center">Folio PDF Editor</h1>
 
-Folio is a PDF editor and document scanner built with Next.js, TypeScript and Python. Open a PDF, scan paper pages, or start with a blank document. Edit text overlays, place signatures, organize pages and export a finished copy from the same workspace.
+<p align="center">
+  Scan, edit and sign PDFs on your phone or computer.
+</p>
 
-![Folio desktop editor with page thumbnails, document canvas and properties panel](design/editor-desktop.png)
+<p align="center">
+  <strong><a href="https://pdf.subhanh.com/">Open Folio ↗</a></strong> &nbsp;·&nbsp;
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
+  <a href="#quick-start">Run locally</a> &nbsp;·&nbsp;
+  <a href="android/README.md">Android</a> &nbsp;·&nbsp;
+  <a href="#file-handling">File handling</a>
+</p>
 
-[Mobile preview](design/editor-mobile.png) · [Dark mode](design/dark-desktop.png) · [Design and test report](design/README.md) · [PNG logo](public/folio-512.png)
+[![Folio desktop editor showing a four-page report, page thumbnails and the properties panel](design/editor-desktop.png)](design/editor-desktop.png)
 
-## Quick start on Windows
+## What you can do
 
-Install Node.js 24 and Python with pip. Microsoft Edge is required for the browser tests. In PowerShell, run these commands from the repository root.
+| Task | In Folio |
+| --- | --- |
+| **Scan** | Capture a document, ID card, receipt or book. Adjust the corners, correct perspective and compare filters. |
+| **Edit and sign** | Add text, images, highlights, QR codes and fillable fields. Draw, type or upload a signature, then drag it into place. |
+| **Organize** | Merge files, reorder thumbnails, rotate or crop pages, and split a PDF into separate downloads. |
+| **Read and search** | Search selectable text or run OCR on scans in English, Spanish or French. Navigate by page, bookmark or outline. |
+| **Export** | Save a PDF, export pages as images, convert to Office formats, extract text or compress a copy. |
+
+Editing and OCR run in your browser. Some tools send documents or selected pages to the application server. Read [File handling](#file-handling) before opening sensitive files on a hosted instance.
+
+## Screenshots
+
+### From camera to PDF
+
+| 1. Capture | 2. Adjust the crop | 3. Review and add |
+| :---: | :---: | :---: |
+| [![Camera preview with the detected page outlined in green](design/scan-mobile.png)](design/scan-mobile.png) | [![Four crop handles around the photographed page](design/crop-mobile.png)](design/crop-mobile.png) | [![Straightened page with filter previews and the Add scans button](design/review-mobile.png)](design/review-mobile.png) |
+
+Tap **Capture** on a phone or **Camera** on desktop. Keep all four corners in view. Use the shutter or turn on **Auto** for a steady shot. Check the crop, tap **Preview** and choose **Add scans** to create a PDF or append pages to the open document.
+
+<details>
+<summary><strong>See the phone and tablet editors</strong></summary>
+
+| Phone | Tablet |
+| :---: | :---: |
+| [![Phone editor with the bottom toolbar](design/editor-mobile.png)](design/editor-mobile.png) | [![Annual report in the tablet workspace](design/editor-tablet.png)](design/editor-tablet.png) |
+
+</details>
+
+<details>
+<summary><strong>See dark mode, filter comparison and export options</strong></summary>
+
+[![Desktop editor in dark mode](design/dark-desktop.png)](design/dark-desktop.png)
+
+| Compare filters | Export a document |
+| :---: | :---: |
+| [![Before and after views separated by a draggable divider](design/filter-preview.png)](design/filter-preview.png) | [![Export formats and output preview](design/export.png)](design/export.png) |
+
+</details>
+
+## Quick start
+
+The web app uses Next.js and a Python processor. For the native app, open the [Android Studio project](android/README.md) and follow its [build guide](android/RELEASE.md).
+
+### Run the web app on Windows
+
+Install **Node.js 24** and **Python with pip**. Open PowerShell in the repository root and run the following commands.
 
 ```powershell
 npm.cmd ci
@@ -20,104 +76,194 @@ python -m uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 npm.cmd run dev -- -p 3111
 ```
 
-Open [Folio](http://localhost:3111). The Next.js app starts the Python processor when needed. Keep the terminal open while editing. For a local production build, run `npm.cmd run build` followed by `npm.cmd start -- -p 3111`.
+Open [localhost:3111](http://localhost:3111) and keep the terminal running. Next.js starts the Python processor when a tool needs it. Camera access requires localhost or HTTPS and permission from your browser.
 
-## First document
+<details>
+<summary>Production build and local assets</summary>
+
+Stop the development server before starting the production build on the same port.
+
+```powershell
+npm.cmd run build
+npm.cmd start -- -p 3111
+```
+
+The install script copies the PDF.js worker and the Tesseract.js worker, WebAssembly bundles and language data into `public/`. Run `node assets.mjs` after upgrading those dependencies or if installation scripts were disabled.
+
+</details>
+
+### Make your first PDF
 
 1. Choose **Open PDF**, **New blank PDF** or **Scan document**.
-2. Press **Ctrl+K** to find tools or **Ctrl+F** to search the document.
-3. Choose **Download** to save a PDF, or **Export** for additional output options.
+2. Choose **Sign** to place a signature, or select **Text**, **Image** or **Highlight** and tap the page.
+3. Drag to position the object. Use a corner to resize it and the circular handle to rotate it.
+4. Choose **Download** to save a PDF. For another format or a specific page range, choose **Export**.
 
-Basic editing and OCR run in the browser. Advanced tools send selected content to the application server. See [file handling](FILE_HANDLING.md) before using a remote installation.
+Folio edits objects you add over a page. Existing PDF text and images stay part of the source page. Keep the original and download a separate finished copy.
 
-## Editing
+## User guide
 
-Open a PDF or create a blank page. Sign lets you draw, type or upload. Insert adds initials, shapes, stamps, QR codes, watermarks, date and time labels, comments and fillable text fields. With Text, Image or Highlight, tap a page to place the object.
+<details>
+<summary><strong>Editing, layers and signatures</strong></summary>
 
-Drag objects and their corner handles. Drag the circular handle to rotate. Shift preserves proportions or snaps rotation to 15° increments. Signatures, groups and QR codes resize proportionally by default. Double-click text or use the pencil button. Use the gear button for coordinates, sizing, color, layers, grid snapping and moving objects between pages. Coordinates refer to the object's center in displayed page points.
+**Insert** adds initials, shapes, arrows, stamps, QR codes, watermarks, dates, comments, fillable text fields, underline, strikeout and freehand marks. Double-click a text object or use the pencil to edit it. Select text to change the font, emphasis or alignment.
 
-Use Multi or Shift-click to select more than one object. The properties panel offers grouping, alignment and spacing. Select layer names to reach covered objects. Lock prevents direct editing. Hidden layers are omitted from downloads.
+- Hold **Shift** to keep proportions while resizing or snap rotation to 15° increments. Signatures, groups and QR codes keep their proportions by default.
+- Use **Multi** or Shift-click to select several objects. In **Properties**, group, align or distribute them. The gear opens controls for position, size, color, snapping, layers and moving between pages. Coordinates refer to the object center in displayed page points.
+- Select a layer by name to reach a covered object. Lock a layer to prevent direct edits or hide it to omit it from the download.
+- **Copy to other pages** preserves relative placement and scales the object proportionally.
+- Save one signature or set of initials in the browser. The trash button forgets the reusable copy. Copies in documents and autosave remain.
 
-- Arrows nudge selected objects. Shift increases the step. With no selection, left and right navigate pages.
-- Escape cancels a drag or deselects. Delete removes selected objects.
-- Ctrl/Cmd with A, C, X, V or D selects all visible objects, copies, cuts, pastes or duplicates. The clipboard is internal.
-- Ctrl/Cmd with O, S, Z or Y opens, downloads, undoes or redoes.
-- Pinch to zoom and use two fingers to pan. The Hand tool pans with a mouse.
+</details>
 
-## Storage and output
+<details>
+<summary><strong>Keyboard shortcuts, touch controls and document tabs</strong></summary>
 
-Autosave is optional. It stores one session including the original PDF, artwork, signatures and history in this browser's IndexedDB. Pause briefly after editing before closing. Restore or forget the saved session on the starting screen. Turning autosave off clears the stored session. Download separately to keep a finished file.
+Use **Cmd** in place of **Ctrl** on macOS.
 
-Objects stay editable in the session. Export embeds their artwork as transparent PNGs over the original pages and includes a text layer for basic Latin text boxes. Reopening the PDF does not reconstruct editor layers. Comments are visible notes. Signatures are visual marks without certificate validation. New form fields are fillable PDF text widgets. At non-right-angle rotations the visible border rotates while the input area uses the axis-aligned bounding rectangle. Existing PDF content cannot be selected as editor objects. Keep the original since rebuilding edited pages may lose existing forms, outlines or signature validity. Opening protected PDFs requires the correct password. Autosave stores the unlocked working copy. Use Protect to encrypt an exported file.
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+K** / **Ctrl+F** | Find a tool / search the document |
+| **Ctrl+O** / **Ctrl+S** | Open / download a PDF |
+| **Ctrl+Z** / **Ctrl+Y** | Undo / redo |
+| **Ctrl+A** / **Ctrl+D** | Select all visible objects / duplicate the selection |
+| **Ctrl+C** / **Ctrl+X** / **Ctrl+V** | Copy / cut / paste with Folio’s internal clipboard |
+| **Arrow keys** | Nudge the selection. Hold **Shift** for larger steps. With nothing selected, left and right turn pages. |
+| **Esc** / **Delete** | Cancel a drag or deselect / remove the selection |
 
-## Implementation and tests
+On phones, the bottom bar opens **Pages**, **Text**, **Capture**, **Properties** and **Tools**. Swipe the selected object's action bar for more options. In landscape, use the panel buttons in the toolbar.
 
-Next.js App Router, React, Tailwind and Lucide provide the workspace. app/page.tsx manages document history and persistence. app/objects.tsx handles pointer gestures and object operations. app/art.ts uses Konva transforms, canvas and qrcode. app/composer.tsx handles object creation. app/engine.tsx renders with PDF.js and exports with pdf-lib. When upgrading pdfjs-dist, copy node_modules/pdfjs-dist/build/pdf.worker.min.mjs to public again.
+Tap the book icon for **Reading mode** and the pencil to resume editing. Pinch to zoom, pan with two fingers or use the **Hand** tool with a mouse. In **Single** view at 100% zoom or below, swipe sideways on the background to turn pages. In **Continuous** and **Facing** views, select a page before editing it.
 
-Playwright tests cover basic document workflows, exported signature placement on cropped and rotated pages, history, grouping, layers, clipboard, forms, autosave, emulated mobile touch and insertion. Tests use Microsoft Edge and port 3111. Run on physical devices for stylus and browser-specific behavior.
+Use **+** beside the filename to open another tab. Click a filename to rename it or choose **Duplicate document** from the page panel. Tabs live in memory. Switching tabs turns off autosave to protect the single recovery slot. Download important work from each tab before leaving.
 
+</details>
 
-## Phones and tablets
+<details>
+<summary><strong>Camera, gallery and scan quality</strong></summary>
 
-Tap the book button beside the zoom controls for **Reading mode**. Tap the pencil to return to editing. In Single view at 100% zoom or less, swipe sideways to turn pages. Pinch over the text you want to enlarge, then drag to pan.
+Choose **Camera** for a live view or **Choose from gallery** to import photos. A batch can contain up to 12 images of 30 MB each. The scanner limits each image to 3,200 pixels on the longest side and 8 megapixels. Undo removes an appended batch.
 
-On a phone in portrait, the bottom bar opens **Pages**, **Text**, **Capture**, **Properties** and **Tools**. Select an object to see its actions, swipe the action bar for more, or adjust opacity in **Properties**. In landscape, use the panel buttons in the editing toolbar.
+| Setting | When to use it |
+| --- | --- |
+| **Document** | Loose sheets. Leave a small border around all four edges for detection. |
+| **ID card** | Cards that need a consistent aspect ratio. |
+| **Receipt** | Faint print that needs more contrast. |
+| **Book spread** | Two facing pages. Folio splits the spread down the middle. Curved pages may still look curved. |
+| **Flash** | **Off** is the default. **Stay on** lights the preview. **On capture** uses the flash or briefly turns on the torch for manual and automatic shots. Support varies by camera and browser. Stopping the camera resets flash to **Off**. |
 
-Open [Scan](design/pdf-scan-mobile.png) to straighten existing PDF pages. All pages are selected by default. Swipe to a page and tap **Current page** or enter a range. Tap **Preview changes**, then [Compare](design/pdf-compare-mobile.png) to drag the divider before applying. Use **Camera or gallery** to add new scans instead.
+Folio checks each gallery photo for an outline using edge contrast and background colors. If it cannot find one, a new photo keeps its full frame. On phones, gallery imports open in **Crop**. Drag the corners or tap **Detect edges** to retry.
 
-In the [mobile scanner](design/scan-mobile.png), pick a mode below the camera and use the round shutter or turn on **Auto**. In [Crop](design/crop-mobile.png), drag the corners to adjust the outline. Tap **Preview** to open [Filters](design/review-mobile.png). Use the magnifier to inspect fine print, drag to pan, and tap it again to fit the photo. **Add scans** inserts the reviewed batch.
+In **Review scans**, swipe the filter strip. Try **Enhance** for colored documents, **No shadow** for uneven lighting or **Clear text** for soft print. Adjust **Strength** and tap **Compare** to inspect the unfiltered crop. Tap **Show filter** to return to the filtered preview. **Original** keeps the perspective correction without further color changes or JPEG compression. Use the magnifier to inspect small text. **Add scans** uses each page’s selected filter.
 
-## Page and file tools
+For sharper text, move closer, refocus and retake the photo. Supported cameras can use a [higher-resolution still](https://developer.mozilla.org/en-US/docs/Web/API/ImageCapture/takePhoto). Folio falls back to the video frame if the crops do not match. Sharpening cannot recover detail missing from the capture.
 
-- Open or drop one or more PDFs, JPGs, PNGs, DOCX, XLSX or PPTX files. Dropping files over an open document starts Merge. The Open button replaces the session.
-- Merge previews incoming pages. Deselect unwanted pages, drag the grips and choose an insertion point. With all imported pages selected a grip moves one page. With a subset selected a grip on a selected page moves the subset.
-- Organize edits the live document. Click thumbnails to select, then drag a grip or use the operation buttons. Close the tool to undo or redo. Crop margins are percentages of the displayed page. Cropping is not secure redaction. Resize fits proportionally. Page numbering uses the current order when applied.
-- Split previews output groups without editing the workspace. For example, enter `1-3; 4,6; 5` in Ranges to produce three files. Download a group or the entire ZIP. Extract accepts comma-separated page ranges.
-- Convert and Compress use the current edited pages. Word can contain page images or extracted text. PowerPoint uses page images. Excel extracts detected tables or lines of text. HTML includes images. Text-based modes require selectable text. DOCX import places inline images on separate pages, XLSX imports cached cell values and PPTX supports basic text, tables and pictures. These imports simplify fonts, complex layouts, charts and unsupported scripts. Legacy binary Office files are unsupported.
-- JPEG compression converts pages to pixels, which flattens text and fields. Lossless recompresses PDF streams and removes document metadata. Compare the actual sizes since output can grow. Downloaded variants leave the open session editable.
-- Scan runs OpenCV edge detection and perspective correction on existing pages with a line-based deskew fallback. Import camera photos through Open or Merge. It needs a visible outline or straight lines. Scan and Filters rasterize page backgrounds. Existing editor objects remain separate at their page coordinates. Check alignment when the scan changes perspective. Native annotations can become flat artwork.
-- Protect applies to its downloaded copy. Export provides Save As, printing through the browser PDF viewer, metadata removal, annotation flattening and structural rewriting with pikepdf for readable files. Repair cannot recover missing content or files that fail to open. Removing metadata is not a comprehensive privacy scrub.
+Camera filters estimate paper brightness from nearby light pixels and limit correction on saturated graphics. The approach draws on [Removing Shadows from Images of Documents](https://web.ece.ucsb.edu/~psen/Papers/ACCV16_RemovingShadows.pdf).
 
-## Local processing and deployment
+</details>
 
-The editor uses a growing PDF source pool to preserve undo across imports and background edits. Each page instance has a stable ID and a one-based source index. Autosave can include deleted pages, pre-crop content and previous edits. Disable it or forget the saved session when finished on a shared computer.
+<details>
+<summary><strong>Straighten existing pages, recognize text and search</strong></summary>
 
-Basic editing, merging, splitting and page ordering run in the browser. PDF.js uses its bundled worker. Server tools post file bytes to the same-origin Next.js route in app/api/process. This includes protected and Office input, conversions, compression, scan, filters, crop, resize, encryption, repair and flattening. process_pdf.py runs in a separate Python process with pipe input and output. No document database or external conversion service is used. Run from this project directory with the Python environment available. Requests are limited to 150 MB and the processor has a two-minute timeout. Large files can hit browser or server memory limits.
+1. Open [Scan](design/pdf-scan-mobile.png) to straighten pages already in the PDF. All pages are selected by default. Choose **Current page** or enter a range. For a new photo, use **Camera or gallery**.
+2. Tap **Preview changes**. Drag the [comparison divider](design/pdf-compare-mobile.png) to check the result before applying. **Filters** also offers whitening, shadow reduction, denoising, saturation and sharpening.
+3. Run **OCR** after correcting perspective. It starts on the current page. Clear the page field to recognize all pages. Run it again if you change the perspective later.
+4. Open **Search** to read results, follow outline destinations, visit session bookmarks or download source attachments. Downloaded attachments use a `.download` suffix.
 
-Designed for local use. A remote deployment sends processed pages and supplied passwords to that host. Before exposing the service publicly, review process isolation, authentication, resource limits and licensing, particularly PyMuPDF's AGPL or commercial terms.
+**Scan** uses OpenCV to find page edges and correct perspective, with line-based deskew as a fallback. The page needs a visible outline or straight lines. **Scan** and **Filters** rasterize backgrounds. Added objects stay at their page coordinates, so check alignment after correction. Native annotations may become flat artwork.
 
+OCR runs in the browser using bundled Tesseract.js language packs. It reads the underlying page and skips new editor objects. Check the results, especially on pages that already contain selectable text, where recognition can duplicate search hits. PDF output uses a hidden Helvetica layer with limited Latin coverage. Download text to preserve the recognized Unicode string. OCR can be undone.
 
-## Camera, recognition and navigation
+</details>
 
-**Choose from gallery** checks each photo separately for a document outline using edge contrast and background colors. On phones, gallery imports open in **Crop**. Check the corners, drag to adjust, or use **Detect edges** to retry. If no outline is found, a new photo keeps its full frame. Tap **Preview** to check the corrected scan and choose a filter.
+<details>
+<summary><strong>Merge, organize, crop and split pages</strong></summary>
 
-Under **Flash**, choose **Off** (default), **Stay on** for continuous light during the preview, or **On capture** for a single shot. On capture works with the shutter and automatic capture. Folio uses the camera flash when available or briefly lights the torch before taking the picture. Options depend on the selected camera and browser. Stopping the camera releases the light and resets the choice to Off.
+- **Open** replaces the current session. Dropping files onto an open document starts **Merge**.
+- **Merge** previews incoming pages. Deselect pages you want to skip and choose an insertion point. Drag a grip to move one page when all are selected. When only some are selected, dragging a selected page moves the selection together.
+- **Organize** changes the open document. Select thumbnails and drag a grip or use the action buttons. Close the tool to undo or redo changes. Page numbers follow the order at the time you apply them.
+- **Crop** sets margins as percentages of the displayed page. **Resize** fits the page proportionally. Cropping and covering text with an object are unsuitable for secure redaction.
+- **Split** previews groups without changing the workspace. Enter `1-3; 4,6; 5` in **Ranges** to make three PDFs. Download one group or a ZIP containing all three. **Extract** accepts comma-separated page ranges.
 
-For soft print, try **Clear text** during scan review or in **Filters** for existing PDF pages. Enter the page number to target one page. If letters still blend together, retake the photo with the page filling the frame and the camera focused on the text.
+</details>
 
-On phones, tap **Capture** in the bottom bar. Keep all four corners visible and move close enough to fill the frame. The scanner tries a higher-resolution [still exposure](https://developer.mozilla.org/en-US/docs/Web/API/ImageCapture/takePhoto) on supported cameras and falls back to the video frame when the crop cannot be matched. Auto capture is optional.
+<details>
+<summary><strong>Formats, compression and PDF export</strong></summary>
 
-In **Review scans**, choose **Enhance** for fine print on colored documents or **No shadow** for uneven lighting. Swipe the filter strip on phones. Adjust **Strength** and tap **Compare** to see the same crop without the effect. Comparison only changes the preview. **Original** preserves the corrected crop without further color processing or JPEG compression. **Add scans** uses the selected filter on each page.
+| Format | What to expect |
+| --- | --- |
+| PDF | Open, merge, edit, print through the browser PDF viewer or download a copy. Protected input requires the correct password. |
+| PNG, JPEG, WebP, TIFF, BMP | Import with **Open** or **Merge**. Export individual pages as images. WebP, TIFF and BMP imports use the Python processor. |
+| SVG | Export only. |
+| Word DOCX | Import places inline images on separate pages. Export as page images or extracted text. |
+| Excel XLSX | Import reads cached cell values. Export uses detected tables or text lines. |
+| PowerPoint PPTX | Import handles basic text, tables and pictures. Export creates one page image per slide. |
+| TXT, HTML | Text extraction needs selectable text. HTML includes images. |
 
-Camera filters run in the browser. The implementation estimates local paper brightness from light pixels and limits correction on saturated graphics. This follows the local background estimation approach discussed in [Removing Shadows from Images of Documents](https://web.ece.ucsb.edu/~psen/Papers/ACCV16_RemovingShadows.pdf). Sharpening cannot restore missing detail from a small or out-of-focus capture.
+Office imports simplify complex layouts, fonts, charts and unsupported scripts. Legacy binary Office formats are unsupported.
 
-Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and limits each image to 3200 pixels on the longest side and 8 megapixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
+**Convert** and **Compress** work on edited pages. JPEG compression rasterizes pages and flattens text and fields. Lossless compression recompresses PDF streams and removes document metadata. Compare file sizes before downloading because the output can grow. The working session remains editable.
 
-Use **Scan** for server-side correction of an existing PDF page. Perform perspective changes before OCR. Re-run recognition after Scan. Filters include background whitening, shadow reduction, denoising, enhancement, saturation and sharpness. Choose Preview changes to compare the processed pages before applying.
+**PDF output** embeds added artwork as transparent PNGs and adds a text layer for basic Latin text boxes. Reopening the PDF does not restore editable Folio layers. Comments appear as visible notes. New text fields are fillable PDF widgets. At non-right-angle rotations, the border rotates while the input area follows the surrounding rectangle.
 
-**OCR** defaults to the current page. Clear the page field to process all pages. Recognition uses locally hosted Tesseract.js with English, Spanish and French packs. The install script copies the worker, WASM bundles and language data into public/ocr. Run `node assets.mjs` after a dependency upgrade or if npm lifecycle scripts were disabled. No remote OCR API is involved. Recognition reads the underlying page without new editor objects. Check results before relying on them. Recognizing digital text can produce duplicate search hits. The exported hidden text uses Helvetica with limited Latin coverage. The text download preserves the recognized Unicode string. OCR is undoable.
+**Protect** encrypts the downloaded copy. **Export** can remove document metadata, flatten annotations or rewrite a readable PDF with pikepdf. Repair cannot recover missing content or an unreadable file. Rebuilding pages may lose original forms, outlines, attachments or certificate validity. Keep the original.
 
-Use **Search** or Ctrl/Cmd+F to find pages, read OCR, navigate internal outline destinations and session bookmarks, or download source attachments. Attachment names receive a .download suffix. Bookmarks remain in session state. Source outlines and attachments can disappear when rebuilding a PDF. In Continuous and Facing views click an inactive page before editing it. Canvases outside the viewport margin release their pixel buffers. The editor retains original bytes, page metadata, DOM nodes and editing history in memory.
+</details>
 
-Use the plus next to the filename to open a second document tab. Click a filename to rename it or choose Duplicate document in the page panel. Tabs live in memory. Switching tabs turns off autosave to avoid replacing the one recovery slot. Download important work from each tab before leaving.
+<details>
+<summary><strong>Automatic metadata and signed PDFs</strong></summary>
 
-Insert supports underline, strikeout and freehand overlays. Select a Text object to adjust font, emphasis or alignment. Select a signature or initials to save one reusable signature locally. It is unencrypted in this browser profile. Use the trash icon beside the saved signature to forget it. Copies in documents and autosave are separate. Copy to other pages places an object at the same relative location with proportional scaling.
+Open **Document info → PDF metadata**. Folio preserves existing title, author, subject and keywords when available. A blank title takes the output filename. Automatic metadata sets Folio as creator and producer and updates the modification date.
 
-Convert also exports WebP, BMP, TIFF and SVG. Use Open or Merge to import WebP, BMP and TIFF through the local processing service. TIFF uses a source preview. The current implementation supports SVG output only.
+**Website URL** stores a custom Website property. A bare domain defaults to HTTPS. Folio saves the value without visiting the site or adding a clickable page link. Some readers hide custom properties.
 
-## Validation and planning
+Folio signatures are visual marks without certificate validation. Rewriting metadata can invalidate an existing certificate signature. Disable automatic metadata before downloading an unchanged signed original. Turning it off skips additions. **Export → Remove metadata** strips document-level properties from a separate copy and may leave other identifying content intact.
 
-Run `npm.cmd test` with the editor running on port 3111. In addition, run these Python checks from the project directory.
+</details>
+
+## File handling
+
+| Location | What happens there |
+| --- | --- |
+| **Browser** | Basic editing, merging, splitting, reordering, camera filters and OCR run in the browser. Optional autosave keeps one session in IndexedDB. |
+| **Application server** | Protected PDFs, Office imports, some image imports, conversion, compression, PDF scan correction, filters, cropping, resizing, encryption, repair and flattening send file data to the host running Folio. Supplied PDF passwords also reach that host. |
+| **Downloaded copy** | Download saves a finished file independently of autosave. Editing can change original forms and signatures. |
+
+**On a shared device**, turn off autosave or forget the session from the start screen. Recovery data can include unlocked PDF content, deleted pages, pre-crop material, artwork, signatures and undo history. Allow a moment for autosave to finish before closing. A reusable signature is stored separately and unencrypted in the browser profile. Delete it separately when finished.
+
+<details>
+<summary><strong>Hosting and processing limits</strong></summary>
+
+Run the app from the repository root so the server can locate its Python environment. The [processing route](app/api/process/route.ts) passes file data and settings to a separate [Python process](process_pdf.py) through pipes. Folio uses no document database or external conversion service. Requests have a 150 MiB limit and the worker times out after two minutes. Large documents can exhaust memory earlier.
+
+The editor retains source bytes, metadata, history and page elements to support undo across imports. Each page has a stable ID and one-based source index. Offscreen canvases release their pixel buffers outside the viewport margin.
+
+Before hosting remotely, review [file handling and deployment safeguards](FILE_HANDLING.md), including authentication, process isolation and resource limits. Review dependency licenses, especially the AGPL and commercial options for PyMuPDF.
+
+</details>
+
+## Development
+
+| Area | Source |
+| --- | --- |
+| Next.js workspace, history and persistence | [page.tsx](app/page.tsx) |
+| Object creation, gestures and Konva transforms | [composer.tsx](app/composer.tsx) · [objects.tsx](app/objects.tsx) · [art.ts](app/art.ts) |
+| PDF.js rendering and pdf-lib export | [engine.tsx](app/engine.tsx) |
+| Camera, edge detection and filters | [capture.tsx](app/capture.tsx) · [edges.ts](app/edges.ts) · [scan-filter.ts](app/scan-filter.ts) |
+| Native Android app | [Android project](android/README.md) · [Offline scanner](android/SCANNER.md) |
+
+<details>
+<summary><strong>Run the tests</strong></summary>
+
+Start the web app on port 3111. In a second PowerShell window at the repository root, run the browser suite with Microsoft Edge installed.
+
+```powershell
+npm.cmd test
+```
+
+Playwright covers document workflows, signature placement on cropped and rotated pages, object operations, touch gestures, forms, autosave and PDF export. Use physical devices to check camera hardware and stylus behavior.
+
+Run the focused checks as needed.
 
 ```powershell
 .venv/Scripts/python.exe backend_test.py
@@ -127,13 +273,13 @@ Run `npm.cmd test` with the editor running on port 3111. In addition, run these 
 node edges.test.mjs
 node mobile.test.mjs
 node live-edges.test.mjs
+node gallery-edges.test.mjs
+node flash.test.mjs
 node scan-filters.test.mjs
+node scan-pages.test.mjs
+node metadata.test.mjs
 ```
 
-Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.
+</details>
 
-## Automatic PDF metadata
-
-Open **Document info → PDF metadata** in the properties panel. Folio keeps existing standard title, author, subject and keyword values when available. Blank titles use the output filename. Automatic metadata adds Folio as creator and producer and updates the modification date. Set **Website URL** to include an optional custom Website property. A bare domain defaults to HTTPS. The URL is saved as data without visiting the site. Some PDF readers hide custom properties. It does not create a link on the page.
-
-Automatic metadata rewrites PDF bytes, which can invalidate certificate signatures. Disable it before downloading an unchanged signed original. Turning it off skips additions. **Export → Remove metadata** strips document-level properties from a separate copy. Run `node metadata.test.mjs` with the editor running to check the output.
+[Design and test report](design/README.md) · [Product research](PRODUCTS.md) · [Technical comparison](STACK.md) · [Roadmap](ROADMAP.md) · [PNG logo](public/folio-512.png)
