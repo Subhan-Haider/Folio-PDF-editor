@@ -85,6 +85,7 @@ export function Workbench({
   apply,
   sheet,
 }: Props) {
+  const directCrop = tool === "Crop";
   const started = useRef(false),
     dialog = useRef<HTMLDialogElement>(null),
     pick = useRef<HTMLInputElement>(null);
@@ -94,19 +95,21 @@ export function Workbench({
     [selected, S] = useState<string[]>([]),
     [imported, F] = useState<Source>(),
     [position, P] = useState(pages.length),
-    [text, V] = useState(""),
+    [text, V] = useState(directCrop ? String(index + 1) : ""),
     [mode, M] = useState(
-      tool === "Split"
-        ? "Every page"
-        : tool === "Organize"
-          ? "Pages"
-          : tool === "Filters"
-            ? "Grayscale"
-            : tool === "Protect"
-              ? "Add password"
-              : tool === "Export"
-                ? "PDF"
-                : "jpg",
+      directCrop
+        ? "Crop"
+        : tool === "Split"
+          ? "Every page"
+          : tool === "Organize"
+            ? "Pages"
+            : tool === "Filters"
+              ? "Grayscale"
+              : tool === "Protect"
+                ? "Add password"
+                : tool === "Export"
+                  ? "PDF"
+                  : "jpg",
     );
   const [cuts, C] = useState<number[]>([]),
     [dpi, D] = useState(144),
@@ -132,7 +135,7 @@ export function Workbench({
   }>();
   const merge = tool === "Merge",
     split = tool === "Split",
-    organize = tool === "Organize",
+    organize = directCrop || tool === "Organize",
     compress = tool === "Compress",
     convert = tool === "Convert",
     protect = tool === "Protect",
@@ -142,7 +145,7 @@ export function Workbench({
   const current = merge ? imported : file,
     items = merge ? imported?.pages || [] : pages,
     n = pages.length;
-  const chosen = items.filter((p) => selected.includes(p.id));
+
   const selectedPages = () => range(text, n).map((i) => pages[i]);
   const op = scan ? "scan" : filter ? "filters" : mode.toLowerCase();
   async function run(fn: () => Promise<void>) {
@@ -287,6 +290,9 @@ export function Workbench({
   } catch (e) {
     invalid = String(e);
   }
+  const chosen = directCrop
+    ? (groupsList[0] ?? [])
+    : items.filter((p) => selected.includes(p.id));
   const result = invalid ? undefined : previousResult;
   async function zip() {
     const files: Record<string, Uint8Array> = {};
@@ -637,14 +643,25 @@ export function Workbench({
         {organize && (
           <>
             <div className="row">
-              {choices([
-                "Pages",
-                "Crop",
-                "Resize",
-                "Page numbers",
-                "Watermark",
-              ])}
-              {selection}
+              {directCrop ? (
+                <>
+                  {ranges}
+                  <button onClick={() => V(String(index + 1))}>
+                    Current page
+                  </button>
+                  <button onClick={() => V("1-" + n)}>All pages</button>
+                  <button onClick={() => H([0, 0, 0, 0])}>Reset margins</button>
+                </>
+              ) : (
+                choices([
+                  "Pages",
+                  "Crop",
+                  "Resize",
+                  "Page numbers",
+                  "Watermark",
+                ])
+              )}
+              {!directCrop && selection}
             </div>
             {!adjustable && (
               <div className="row">
@@ -775,7 +792,7 @@ export function Workbench({
             )}
           </>
         )}
-        {(organize || merge) && items.length > 0 && (
+        {!directCrop && (organize || merge) && items.length > 0 && (
           <>
             <p>
               Drag the grip to reorder. Select multiple pages to move them
