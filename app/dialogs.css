@@ -467,3 +467,9 @@ main .bench[data-task="Export"] .row label input {
     flex: none;
   }
 }
+.filterSliders .autoHint {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

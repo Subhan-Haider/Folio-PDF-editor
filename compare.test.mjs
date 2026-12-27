@@ -22,6 +22,10 @@ try {
   await click("Preview changes");
   await click("Apply changes");
   await click("Filters");
+  assert.equal(
+    await p.getByLabel("Operation", { exact: true }).inputValue(),
+    "Auto",
+  );
   const bar = p.getByLabel("Compare original and result");
   await bar.waitFor();
   assert.equal(await bar.inputValue(), "0");

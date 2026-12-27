@@ -130,7 +130,7 @@ export function Workbench({
           : tool === "Organize"
             ? "Pages"
             : tool === "Filters"
-              ? "Grayscale"
+              ? "Auto"
               : tool === "Protect"
                 ? "Add password"
                 : tool === "Export"
@@ -963,6 +963,7 @@ export function Workbench({
               {protect && choices(["Add password", "Save unlocked copy"])}
               {filter &&
                 choices([
+                  "Auto",
                   "Enhanced",
                   "Denoise",
                   "Whiten",
@@ -1017,6 +1018,12 @@ export function Workbench({
             )}
             {filter && (
               <div className="row filterSliders">
+                {mode === "Auto" && (
+                  <span className="autoHint">
+                    Auto adjusts lighting and contrast for each page. Use the
+                    sliders to fine-tune the result.
+                  </span>
+                )}
                 <label>
                   Brightness {brightness}
                   <input

@@ -331,6 +331,31 @@ def convert(doc):
     return output.getvalue()
 
 
+def auto_filter(img, gray):
+    """Correct uneven paper lighting and gently stretch low-contrast photos."""
+    import cv2 as cv, numpy as np
+
+    step = max(1, math.ceil(max(gray.shape) / 600))
+    sample = img[::step, ::step]
+    light = gray[::step, ::step]
+    low, high = np.percentile(light, [1, 99])
+    neutral = np.ptp(sample, axis=2) <= 24
+    if np.mean(neutral & (light > 140)) > 0.60:
+        # Only lift shaded paper. Limit gain over dark graphics and photos.
+        if np.mean(neutral & (light >= 248)) > 0.95:
+            return img
+        paper = cv.GaussianBlur(cv.dilate(light, np.ones((13, 13), np.uint8)), (31, 31), 0)
+        divisor = cv.resize(np.clip(paper, 182, 250), gray.shape[::-1])
+        return cv.divide(img, cv.cvtColor(divisor, cv.COLOR_GRAY2RGB), scale=250)
+    if high - low < 12:
+        return img
+    # Restrict black/white point shifts to avoid clipping saturated colors.
+    black = min(12, max(0, low - 5))
+    white = max(230, min(255, high + 5))
+    levels = (np.arange(256) - black) * 255 / (white - black)
+    return cv.LUT(img, np.clip(np.rint(levels), 0, 255).astype(np.uint8))
+
+
 def raster(doc):
     import cv2 as cv, numpy as np
 
@@ -438,6 +463,8 @@ def raster(doc):
                 )
         elif op == "filters":
             mode = o["mode"]
+            if mode == "Auto":
+                img = auto_filter(img, gray)
             if mode == "Enhanced":
                 lab = cv.cvtColor(img, cv.COLOR_RGB2LAB)
                 lab[:, :, 0] = cv.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(
