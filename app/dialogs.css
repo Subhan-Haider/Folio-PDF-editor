@@ -1,0 +1,290 @@
+main dialog:is(.bench, .composer)::backdrop {
+  background: #12162e65;
+  backdrop-filter: blur(4px);
+}
+main dialog:is(.bench, .composer) {
+  box-shadow:
+    0 20px 80px #10133238,
+    0 4px 16px #15172814;
+}
+main .benchTitle h2,
+main .composer h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: -0.5px;
+}
+main .benchTitle h2 svg,
+main .composer h2 > svg,
+main .bench .dropzone svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 12px;
+  color: var(--blue);
+  background: var(--active);
+}
+main .benchTitle > button,
+main .composer h2 button {
+  margin-left: auto;
+  background: var(--desk);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+main .benchTitle > button:hover,
+main .composer h2 button:hover {
+  background: var(--active);
+  color: var(--blue);
+}
+main .bench.reader {
+  width: min(680px, 96vw);
+}
+main dialog .modeBar {
+  display: flex;
+  gap: 4px;
+  background: var(--desk);
+  padding: 4px;
+  border-radius: 12px;
+  margin: 10px 0 20px;
+  flex-wrap: wrap;
+}
+main .bench .modeBar.row > button,
+main .composer .modeBar button {
+  flex: auto;
+  justify-content: center;
+  border: none;
+  border-radius: 9px;
+  font-size: 13px;
+  min-height: 36px;
+  color: var(--muted);
+}
+main dialog .modeBar button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 5px #17153520;
+  font-weight: 600;
+}
+main .bench .findBar {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 5px 12px;
+  color: var(--muted);
+}
+main .bench .findBar:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--active);
+}
+main .bench .findBar input[type="search"] {
+  flex: 1;
+  min-width: 90px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 15px;
+  padding-inline: 0;
+}
+main .composer:has(.signPad) {
+  width: min(540px, 94vw);
+}
+main .composer .signPad canvas {
+  background:
+    linear-gradient(#d7daeb, #d7daeb) center 76%/88% 1px no-repeat,
+    radial-gradient(#e7e8f4 0.8px, transparent 1px) center/16px 16px white;
+  cursor: crosshair;
+}
+main .signPad button {
+  color: var(--muted);
+  font-size: 13px;
+}
+main .composerActions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+main .composer input[type="file"] {
+  width: 100%;
+  border: 1px dashed var(--blue);
+  border-radius: 10px;
+  padding: 24px 10px;
+  background: var(--desk);
+}
+main .bench[data-task="Merge"] {
+  width: min(780px, 96vw);
+}
+main .bench .dropzone {
+  flex-direction: column;
+  padding: 28px 10px;
+  gap: 10px;
+  background: var(--desk);
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 15px;
+}
+main .bench .dropzone:hover {
+  background: var(--active);
+}
+main .bench .dropzone svg {
+  background: var(--bg);
+  width: 44px;
+  height: 44px;
+}
+main .bench .dropzone + p {
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.6;
+  margin: 14px auto 22px;
+  max-width: 62ch;
+}
+main .bench:is([data-task="Merge"], [data-task="Split"]) .row .primary {
+  margin-left: auto;
+}
+main
+  .bench:is([data-task="Merge"], [data-task="Split"], [data-task="Organize"])
+  :is(.tiles, .groupRow) {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  gap: 14px;
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/14px
+    14px var(--desk);
+}
+main .bench .groupRow > button:first-child {
+  background: var(--bg);
+  color: var(--blue);
+  border: 1px solid var(--line);
+}
+main .bench .groupRow > button:first-child:hover {
+  background: var(--active);
+}
+main .bench .sample {
+  box-shadow:
+    0 2px 6px #1317350d,
+    0 0 0 1px var(--line);
+}
+main .bench button.sample:hover {
+  outline: 2px solid var(--blue);
+}
+main .bench[data-task="Organize"] .row:nth-child(2) {
+  background: var(--desk);
+  padding: 9px;
+  gap: 6px;
+  border-radius: 12px;
+}
+main .bench[data-task="Organize"] .row:nth-child(2) > button:not(:hover) {
+  background: var(--bg);
+}
+main .bench .cropBounds {
+  outline: 2px solid #6749ec;
+  background: #6546ef08;
+}
+main .bench .cropBounds button {
+  border-color: #6749ec;
+  box-shadow: 0 1px 5px #14152e38;
+}
+main .bench .margins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+main .bench .margins label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+}
+main .bench .margins input[type="number"] {
+  width: 100%;
+  color: var(--ink);
+}
+main .bench .cropActions .primary {
+  width: 100%;
+  justify-content: center;
+}
+@media (min-width: 800px) {
+  main .bench[data-task="Crop"] fieldset:has(.cropBounds) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 244px;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 24px;
+    padding-top: 22px;
+  }
+  main .bench[data-task="Crop"] fieldset > .proof:has(.cropBounds) {
+    grid-area: 1/1/5/2;
+    width: 100%;
+    margin: 0;
+  }
+  main .bench[data-task="Crop"] .proof > p {
+    margin-top: 0;
+    font-size: 13px;
+  }
+  main
+    .bench[data-task="Crop"]
+    fieldset
+    > :is(.row:first-child, .margins, .cropActions) {
+    grid-column: 2;
+    align-self: start;
+  }
+  main .bench[data-task="Crop"] fieldset > :not(.row, .proof) {
+    grid-column: 1/-1;
+  }
+  main .bench[data-task="Crop"] .row:first-child {
+    margin-top: 0;
+  }
+  main .bench[data-task="Crop"] .row:first-child :is(label, button) {
+    flex: auto;
+  }
+  main .bench[data-task="Crop"] .margins {
+    padding-block: 18px;
+    border-block: 1px solid var(--line);
+  }
+}
+@media (max-width: 600px) {
+  main dialog .modeBar {
+    gap: 2px;
+  }
+  main .benchTitle h2 {
+    font-size: 16px;
+    gap: 7px;
+  }
+  main .bench .modeBar.row > button,
+  main .composer .modeBar button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  main .bench .row .primary {
+    width: 100%;
+    justify-content: center;
+  }
+  main .bench .groupRow {
+    padding: 8px;
+    gap: 6px;
+  }
+  main .bench .row label {
+    max-width: 100%;
+  }
+  main .bench .row input {
+    min-width: 0;
+  }
+  main .composer {
+    padding: 16px;
+  }
+}
+main .splitGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 12px;
+}
+main .bench[data-task="Split"] .splitGrid .groupRow {
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+}
+main .bench .splitGrid .row {
+  margin: 0;
+}
+main .bench .splitGrid button {
+  width: 100%;
+  justify-content: center;
+}

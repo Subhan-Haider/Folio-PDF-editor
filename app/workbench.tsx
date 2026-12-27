@@ -3,7 +3,6 @@ import { Live, Compare, Crop } from "./compare";
 import { useState, useEffect, useRef } from "react";
 import {
   X,
-  Plus,
   RotateCw,
   RotateCcw,
   Copy,
@@ -11,6 +10,10 @@ import {
   Scissors,
   ArrowDownUp,
   FilePlus,
+  Files,
+  LayoutGrid,
+  Crop as CropIcon,
+  CloudUpload,
   Printer,
   Download,
 } from "lucide-react";
@@ -592,6 +595,7 @@ export function Workbench({
   return (
     <dialog
       className="bench"
+      data-task={tool}
       aria-label={tool}
       ref={dialog}
       onCancel={(e) => {
@@ -607,6 +611,15 @@ export function Workbench({
     >
       <div className="benchTitle">
         <h2>
+          {merge ? (
+            <Files />
+          ) : split ? (
+            <Scissors />
+          ) : directCrop ? (
+            <CropIcon />
+          ) : organize ? (
+            <LayoutGrid />
+          ) : null}
           {tool}
           {merge || split || organize ? " pages" : ""}
         </h2>
@@ -634,7 +647,7 @@ export function Workbench({
               }}
             />
             <button className="dropzone" onClick={() => pick.current?.click()}>
-              <Plus />
+              <CloudUpload />
               Add files or drop them here
             </button>
             <p>
@@ -745,7 +758,7 @@ export function Workbench({
               </div>
             )}
             {mode === "Crop" && (
-              <div className="row">
+              <div className="row margins">
                 {["Left", "Top", "Right", "Bottom"].map((v, i) => (
                   <label key={v}>
                     {v} %
@@ -842,7 +855,7 @@ export function Workbench({
                 disabled={!!invalid}
                 onClick={() => run(zip)}
               >
-                Download ZIP
+                <Download /> Download ZIP
               </button>
             </div>
             {mode === "Ranges" && (
@@ -871,28 +884,30 @@ export function Workbench({
                 ))}
               </div>
             )}
-            {groupsList.map((g, i) => (
-              <div className="groupRow" key={i}>
-                <button
-                  onClick={() =>
-                    run(async () =>
-                      send(
-                        await withProperties(
-                          await save(file.bytes, g),
-                          file,
-                          name + "-" + (i + 1),
+            <div className={mode === "Every page" ? "splitGrid" : undefined}>
+              {groupsList.map((g, i) => (
+                <div className="groupRow" key={i}>
+                  <button
+                    onClick={() =>
+                      run(async () =>
+                        send(
+                          await withProperties(
+                            await save(file.bytes, g),
+                            file,
+                            name + "-" + (i + 1),
+                          ),
+                          name + "-" + (i + 1) + ".pdf",
                         ),
-                        name + "-" + (i + 1) + ".pdf",
-                      ),
-                    )
-                  }
-                >
-                  <Download />
-                  PDF {i + 1}
-                </button>
-                <div className="row">{g.map((p) => view(p, file, 85))}</div>
-              </div>
-            ))}
+                      )
+                    }
+                  >
+                    <Download />
+                    PDF {i + 1}
+                  </button>
+                  <div className="row">{g.map((p) => view(p, file, 85))}</div>
+                </div>
+              ))}
+            </div>
           </>
         )}
         {!split && !merge && !organize && (
@@ -1089,7 +1104,7 @@ export function Workbench({
         )}
         {((!organize && !split && !merge) || adjustable) && (
           <>
-            <div className="row">
+            <div className={directCrop ? "row cropActions" : "row"}>
               <button
                 disabled={
                   !!invalid ||

@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { signed } from "./art";
+import { PenLine, Type, Upload, X, Eraser } from "lucide-react";
 export function Composer({
   kind,
   value,
@@ -88,22 +89,44 @@ export function Composer({
     return crop.toDataURL();
   }
   return (
-    <dialog aria-label={kind} className="composer" ref={dialog} onCancel={close}>
-      <h2>{kind}</h2>
+    <dialog
+      aria-label={kind}
+      className="composer"
+      ref={dialog}
+      onCancel={close}
+    >
+      <h2>
+        {sig && <PenLine />}
+        {kind}
+        <button aria-label="Close dialog" onClick={close}>
+          <X />
+        </button>
+      </h2>
       {sig && kind !== "Freehand" && (
-        <div className="flex gap-2 mb-4">
+        <div className="modeBar">
           {["Draw", "Type", "Upload"].map((v) => (
             <button
               key={v}
+              aria-pressed={mode === v}
               className={mode === v ? "active" : ""}
               onClick={() => M(v)}
             >
+              {v === "Draw" ? (
+                <PenLine />
+              ) : v === "Type" ? (
+                <Type />
+              ) : (
+                <Upload />
+              )}
               {v}
             </button>
           ))}
         </div>
       )}
-      <div hidden={mode !== "Draw"}>
+      <div
+        hidden={mode !== "Draw"}
+        className={sig && kind !== "Freehand" ? "signPad" : ""}
+      >
         <canvas
           width={1200}
           height={420}
@@ -117,7 +140,7 @@ export function Composer({
             I(false);
           }}
         >
-          Clear
+          <Eraser /> Clear
         </button>
       </div>
       {mode === "Type" && (
@@ -156,7 +179,7 @@ export function Composer({
         </>
       )}
       {error && <p>{error}</p>}
-      <div className="flex justify-end gap-2 mt-4">
+      <div className="flex justify-end gap-2 mt-4 composerActions">
         <button onClick={close}>Cancel</button>
         <button
           className="primary"

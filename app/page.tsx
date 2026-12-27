@@ -71,6 +71,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import "./studio.css";
+import "./dialogs.css";
 import { Ribbon } from "../components/ribbon";
 import {
   Properties,
