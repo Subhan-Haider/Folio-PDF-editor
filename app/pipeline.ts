@@ -2,6 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import { read, Sheet } from "./engine";
 import { uid, dims, artwork, turn } from "./art";
 export type Source = Awaited<ReturnType<typeof read>> & {
+  properties?: import("./metadata").Properties;
   bytes: Uint8Array;
   name: string;
 };

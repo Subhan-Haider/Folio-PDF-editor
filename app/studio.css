@@ -778,3 +778,29 @@ main nav .active {
     border-radius: 10px;
   }
 }
+.pdfMeta {
+  margin: 15px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+.pdfMeta summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.pdfMeta label {
+  display: block;
+  margin-top: 12px;
+}
+.pdfMeta input[type="text"] {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: block;
+  margin-top: 5px;
+}
+.pdfMeta p {
+  line-height: 1.5;
+}

@@ -1,3 +1,4 @@
+import { withProperties } from "./metadata";
 import { Live, Compare, Crop } from "./compare";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -201,6 +202,7 @@ export function Workbench({
     E("");
   }, [
     mode,
+    name,
     text,
     dpi,
     quality,
@@ -298,7 +300,11 @@ export function Workbench({
     const files: Record<string, Uint8Array> = {};
     for (let i = 0; i < groupsList.length; i++) {
       B("Creating PDF " + (i + 1) + " of " + groupsList.length);
-      files["Part-" + (i + 1) + ".pdf"] = await save(file.bytes, groupsList[i]);
+      files["Part-" + (i + 1) + ".pdf"] = await withProperties(
+        await save(file.bytes, groupsList[i]),
+        file,
+        name + "-" + (i + 1),
+      );
     }
     send(zipSync(files, { level: 0 }), name + ".zip");
   }
@@ -405,10 +411,12 @@ export function Workbench({
           : op;
     if (task === "protect" && !password) throw Error("Enter a password.");
     B("Processing " + task + "…");
-    const bytes =
+    const payload =
+      task === "protect" ? await withProperties(input, file, name) : input;
+    let bytes =
       task === "pdf" || task === "unlock"
         ? input
-        : await processFile(input, task, {
+        : await processFile(payload, task, {
             dpi,
             quality,
             password,
@@ -426,6 +434,13 @@ export function Workbench({
         ? "zip"
         : mode
       : "pdf";
+    if (
+      ext === "pdf" &&
+      !edit &&
+      task !== "protect" &&
+      mode !== "Remove metadata"
+    )
+      bytes = await withProperties(bytes, file, name);
     const preview =
       ext === "pdf" && task !== "protect"
         ? { ...(await read(bytes)), bytes, name }
@@ -862,7 +877,11 @@ export function Workbench({
                   onClick={() =>
                     run(async () =>
                       send(
-                        await save(file.bytes, g),
+                        await withProperties(
+                          await save(file.bytes, g),
+                          file,
+                          name + "-" + (i + 1),
+                        ),
                         name + "-" + (i + 1) + ".pdf",
                       ),
                     )

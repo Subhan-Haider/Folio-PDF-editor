@@ -106,3 +106,9 @@ node edges.test.mjs
 ```
 
 Review [product research](PRODUCTS.md), [technical comparison](STACK.md), [file processing limits](FILE_HANDLING.md) and the [prioritized inventory](ROADMAP.md) before planning a public deployment.
+
+## Automatic PDF metadata
+
+Open **Document info → PDF metadata** in the properties panel. Folio keeps existing standard title, author, subject and keyword values when available. Blank titles use the output filename. Automatic metadata adds Folio as creator and producer and updates the modification date. Set **Website URL** to include an optional custom Website property. A bare domain defaults to HTTPS. The URL is saved as data without visiting the site. Some PDF readers hide custom properties. It does not create a link on the page.
+
+Automatic metadata rewrites PDF bytes, which can invalidate certificate signatures. Disable it before downloading an unchanged signed original. Turning it off skips additions. **Export → Remove metadata** strips document-level properties from a separate copy. Run `node metadata.test.mjs` with the editor running to check the output.

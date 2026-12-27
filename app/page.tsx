@@ -71,7 +71,14 @@ import {
   UploadCloud,
 } from "lucide-react";
 import "./studio.css";
+import {
+  Properties,
+  MetadataSettings,
+  readProperties,
+  withProperties,
+} from "./metadata";
 type Draft = {
+  properties?: Properties;
   name: string;
   bytes: Uint8Array;
   history: Sheet[][];
@@ -79,6 +86,7 @@ type Draft = {
   index: number;
 };
 type Session = Awaited<ReturnType<typeof read>> & {
+  properties?: Properties;
   bytes: Uint8Array;
   name: string;
 };
@@ -159,7 +167,7 @@ export default function Editor() {
     if (!file) return;
     const bytes = await join([file.bytes, b]),
       data = await read(bytes);
-    F({ ...data, name: file.name, bytes });
+    F({ ...data, name: file.name, bytes, properties: file.properties });
     change(list, i);
     file.doc.destroy();
   }
@@ -190,7 +198,7 @@ export default function Editor() {
     if (busy) return;
     if (
       discard &&
-      step &&
+      (step || file?.properties?.modified) &&
       !confirm("Close this document and discard unsaved changes?")
     )
       return;
@@ -259,7 +267,14 @@ export default function Editor() {
   }, []);
   useEffect(() => {
     if (!auto || !file) return;
-    const draft = { name: file.name, bytes: file.bytes, history, step, index };
+    const draft = {
+      properties: file.properties,
+      name: file.name,
+      bytes: file.bytes,
+      history,
+      step,
+      index,
+    };
     const timer = setTimeout(
       () =>
         set("folio", draft)
@@ -276,7 +291,12 @@ export default function Editor() {
     if (!saved) return;
     try {
       const data = await read(saved.bytes);
-      F({ ...data, name: saved.name, bytes: saved.bytes });
+      F({
+        ...data,
+        properties: saved.properties ?? (await readProperties(data.doc)),
+        name: saved.name,
+        bytes: saved.bytes,
+      });
       H(
         saved.history.map((row) =>
           row.map((p, i) => ({ ...p, id: p.id || crypto.randomUUID() })),
@@ -295,7 +315,11 @@ export default function Editor() {
     E(e instanceof Error ? e.message : "Unable to process this file");
   }
   async function open(f?: File, files?: File[]) {
-    if (file && step && !confirm("Discard edits and open another document?"))
+    if (
+      file &&
+      (step || file.properties?.modified) &&
+      !confirm("Discard edits and open another document?")
+    )
       return;
     const id = ++seq.current;
     B("Opening…");
@@ -308,6 +332,7 @@ export default function Editor() {
         const bytes = await d.save();
         data = { ...(await read(bytes)), bytes, name: "Untitled.pdf" };
       } else data = await source(files || [f]);
+      data.properties = await readProperties(data.doc);
       if (id !== seq.current) {
         data.doc.destroy();
         return;
@@ -390,7 +415,11 @@ export default function Editor() {
       else if (e.key === "Escape") T("Select");
     }
     function warn(e: BeforeUnloadEvent) {
-      if (step || tabs.some((t) => t.step)) {
+      if (
+        step ||
+        file?.properties?.modified ||
+        tabs.some((t) => t.step || t.file.properties?.modified)
+      ) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -407,10 +436,15 @@ export default function Editor() {
     B("Saving…");
     E("");
     try {
-      const bytes =
+      const content =
         one || step || file.doc.numPages !== n
           ? await save(file.bytes, one ? [s] : pages)
           : file.bytes;
+      const bytes = await withProperties(
+        content,
+        file,
+        one ? "Page-" + (index + 1) : file.name,
+      );
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
@@ -1250,6 +1284,11 @@ export default function Editor() {
             </div>
             <hr />
             <h2>Document info</h2>
+            <MetadataSettings
+              properties={file.properties}
+              name={file.name}
+              update={(properties) => F({ ...file, properties })}
+            />
             <button
               className="outlineBtn w-full"
               onClick={duplicateTab}
@@ -1295,7 +1334,7 @@ export default function Editor() {
             {busy ||
               (auto
                 ? "Autosave on"
-                : step
+                : step || file.properties?.modified
                   ? "Unsaved changes"
                   : "Processed locally")}
           </div>
