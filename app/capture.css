@@ -285,3 +285,69 @@ main dialog.capture {
     margin: 0;
   }
 }
+.viewfinder .liveEdges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: #37efb7;
+  stroke-width: 2.5;
+  fill: #22e8b127;
+}
+.liveEdges circle {
+  fill: white;
+  stroke-width: 2;
+}
+.capture .viewfinder .shutter {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  padding: 4px;
+  box-shadow: 0 2px 10px #0005;
+}
+.capture .shutter svg {
+  width: 100%;
+  height: 100%;
+  background: white;
+  color: #202235;
+  border-radius: 50%;
+  padding: 12px;
+  border: 2px solid #22253b;
+}
+.capture .shutter:active svg {
+  transform: scale(0.91);
+}
+.capture .sourceControls .autoSnap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  margin: 0;
+  padding: 9px 4px;
+  color: var(--ink);
+}
+.autoSnap input {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 720px) {
+  .capture .viewfinder .shutter {
+    width: 46px;
+    height: 46px;
+    bottom: 6px;
+  }
+  .capture .shutter svg {
+    padding: 8px;
+  }
+  .capture .liveBadge {
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}

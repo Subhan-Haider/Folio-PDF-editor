@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useEffectEvent, useState } from "react";
 import {
   Camera,
   ImagePlus,
@@ -138,12 +138,86 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const [automatic, setAutomatic] = useState(false);
+  const [outline, showOutline] = useState<{
+    points: Point[];
+    w: number;
+    h: number;
+    progress: number;
+  }>();
+  function captureFrame(points?: Point[]) {
+    if (!stream.current || !video.current || busy || shots.length >= 12) return;
+    run("Capturing…", async () => add([take(video.current!, points)]));
+  }
+  const snapStable = useEffectEvent((points: Point[]) => captureFrame(points));
+  useEffect(() => {
+    if (!live) return;
+    const feed = video.current!;
+    const frame = canvas(1, 1);
+    const context = frame.getContext("2d")!;
+    let anchor: Point[] | undefined,
+      since = 0,
+      previous = 0,
+      time = -1;
+    const timer = window.setInterval(() => {
+      const w = feed.videoWidth,
+        h = feed.videoHeight,
+        now = performance.now();
+      if (
+        document.hidden ||
+        !w ||
+        !h ||
+        feed.readyState < 2 ||
+        feed.currentTime === time
+      ) {
+        if (now - previous > 450) {
+          anchor = undefined;
+          showOutline(undefined);
+        }
+        return;
+      }
+      time = feed.currentTime;
+      if (now - previous > 450) anchor = undefined;
+      previous = now;
+      const scale = Math.min(1, 360 / Math.max(w, h));
+      const width = Math.round(w * scale),
+        height = Math.round(h * scale);
+      if (frame.width !== width || frame.height !== height) {
+        frame.width = width;
+        frame.height = height;
+        anchor = undefined;
+      }
+      context.drawImage(feed, 0, 0, width, height);
+      const points = edges(frame);
+      if (!points) {
+        anchor = undefined;
+        showOutline(undefined);
+        return;
+      }
+      // Compare to the first steady frame so a slow pan cannot trigger a shot.
+      const base = anchor;
+      if (
+        !base ||
+        points.some(
+          (p, i) => Math.hypot(p.x - base[i].x, p.y - base[i].y) > 0.022,
+        )
+      ) {
+        anchor = points;
+        since = now;
+      }
+      const progress = automatic ? Math.min(1, (now - since) / 1300) : 0;
+      showOutline({ points, w, h, progress });
+      if (progress === 1) snapStable(points);
+    }, 150);
+    return () => clearInterval(timer);
+  }, [live, automatic, mode]);
   const request = useRef(0);
   const [devices, list] = useState<MediaDeviceInfo[]>([]);
   const [device, select] = useState("");
   const [connecting, pending] = useState(false);
   const [hint, notify] = useState("Allow camera access to see a live preview.");
   function stop() {
+    showOutline(undefined);
     request.current++;
     pending(false);
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -262,7 +336,7 @@ export function Capture({
         );
       });
   }
-  function take(img: ImageBitmap | HTMLVideoElement) {
+  function take(img: ImageBitmap | HTMLVideoElement, livePoints?: Point[]) {
     const w = img instanceof HTMLVideoElement ? img.videoWidth : img.width,
       h = img instanceof HTMLVideoElement ? img.videoHeight : img.height;
     if (!w || !h) throw Error("Wait for the live image before capturing.");
@@ -272,7 +346,7 @@ export function Capture({
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    const detected = edges(c);
+    const detected = livePoints ?? edges(c);
     return { image: c, mode, points: detected ?? full(), missed: !detected };
   }
   function add(batch: Shot[]) {
@@ -362,7 +436,51 @@ export function Capture({
                 </span>
               </div>
             )}
-            {live && <span className="liveBadge">Live</span>}
+            {live && (
+              <>
+                {outline && (
+                  <svg
+                    className="liveEdges"
+                    aria-hidden="true"
+                    viewBox={`0 0 ${outline.w} ${outline.h}`}
+                    preserveAspectRatio="xMidYMid meet"
+                  >
+                    <polygon
+                      points={outline.points
+                        .map((p) => `${p.x * outline.w},${p.y * outline.h}`)
+                        .join(" ")}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {outline.points.map((p, i) => (
+                      <circle
+                        key={i}
+                        cx={p.x * outline.w}
+                        cy={p.y * outline.h}
+                        r={Math.max(outline.w, outline.h) * 0.009}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                  </svg>
+                )}
+                <span className="liveBadge" role="status">
+                  {outline
+                    ? automatic
+                      ? "Hold steady"
+                      : "Edges detected"
+                    : "Finding edges…"}
+                </span>
+                <button
+                  className="shutter"
+                  aria-label="Take picture"
+                  onClick={() => captureFrame(outline?.points)}
+                  style={{
+                    background: `conic-gradient(#38ebaf ${(outline?.progress ?? 0) * 360}deg,#ffffff73 0deg)`,
+                  }}
+                >
+                  <Camera />
+                </button>
+              </>
+            )}
           </div>
           <div className="sourceControls">
             {live && devices.length > 1 && (
@@ -380,16 +498,22 @@ export function Capture({
             )}
             <button
               className="primary"
-              onClick={() =>
-                live
-                  ? run("Capturing…", async () => add([take(video.current!)]))
-                  : start()
-              }
+              onClick={() => (live ? captureFrame(outline?.points) : start())}
               disabled={shots.length >= 12 || connecting}
             >
               <Camera />
               {live ? "Capture" : "Start camera"}
             </button>
+            {live && (
+              <label className="autoSnap">
+                <input
+                  type="checkbox"
+                  checked={automatic}
+                  onChange={(e) => setAutomatic(e.target.checked)}
+                />
+                Auto capture when steady
+              </label>
+            )}
             {(live || connecting) && (
               <button
                 onClick={() => {
