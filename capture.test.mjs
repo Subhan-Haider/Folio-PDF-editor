@@ -24,7 +24,7 @@ try {
   const widget = p.locator("dialog.capture");
   const click = (name) =>
     widget.getByRole("button", { name, exact: true }).click();
-  await click("Start camera");
+  await widget.getByRole("button", { name: "Capture", exact: true }).waitFor();
   await p.waitForFunction(
     () => document.querySelector(".capture video")?.videoWidth > 0,
   );
@@ -45,15 +45,13 @@ try {
       image.data.fill(light ? 250 : 5, i, i + 3);
       image.data[i + 3] = 255;
     }
-  await widget
-    .locator("input")
-    .setInputFiles([
-      {
-        name: "page.png",
-        mimeType: "image/png",
-        buffer: PNG.sync.write(image),
-      },
-    ]);
+  await widget.locator("input").setInputFiles([
+    {
+      name: "page.png",
+      mimeType: "image/png",
+      buffer: PNG.sync.write(image),
+    },
+  ]);
   await widget.getByText("Photo 2").waitFor();
   const corner = widget.locator(".corner").first();
   const r = await corner.boundingBox();
@@ -79,6 +77,36 @@ try {
   await p.getByTitle("Download PDF", { exact: true }).click();
   const doc = await PDFDocument.load(await readFile(await (await wait).path()));
   assert.equal(doc.getPageCount(), 4);
+  await p.getByTitle("Camera", { exact: true }).first().click();
+  await widget.getByRole("button", { name: "Capture", exact: true }).waitFor();
+  await click("Stop camera");
+  await p.setViewportSize({ width: 375, height: 820 });
+  for (const [kind, message] of [
+    ["NotFoundError", "No camera found"],
+    ["NotAllowedError", "Camera access is blocked"],
+  ]) {
+    await p.evaluate((name) => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException("Unavailable", name);
+      };
+    }, kind);
+    await click("Start camera");
+    await widget.getByText(message, { exact: false }).waitFor();
+    assert.ok(
+      await widget.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+  }
+  const [picker] = await Promise.all([
+    p.waitForEvent("filechooser"),
+    click("Choose from gallery"),
+  ]);
+  await picker.setFiles({
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: PNG.sync.write(image),
+  });
+  await widget.getByText("Photo 1").waitFor();
+  await click("Close scanner");
   console.log("Camera and perspective tests passed.");
 } finally {
   await browser.close();

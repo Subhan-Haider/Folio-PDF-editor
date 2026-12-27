@@ -1,6 +1,14 @@
 "use client";
 import { useRef, useEffect, useState } from "react";
-import { Camera, ImagePlus, Trash2, X, RotateCw } from "lucide-react";
+import {
+  Camera,
+  ImagePlus,
+  Trash2,
+  X,
+  RotateCw,
+  ScanLine,
+  CameraOff,
+} from "lucide-react";
 import "./capture.css";
 import { detect } from "./edges";
 type Point = { x: number; y: number };
@@ -130,19 +138,55 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const request = useRef(0);
+  const [devices, list] = useState<MediaDeviceInfo[]>([]);
+  const [device, select] = useState("");
+  const [connecting, pending] = useState(false);
+  const [hint, notify] = useState("Allow camera access to see a live preview.");
   function stop() {
+    request.current++;
+    pending(false);
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     L(false);
   }
+  async function refresh() {
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      list(all.filter((d) => d.kind === "videoinput"));
+    } catch {
+      list([]);
+    }
+  }
   useEffect(() => {
     dialog.current!.showModal();
+    const id = request.current;
+    const media = navigator.mediaDevices;
+    if (!media?.getUserMedia)
+      notify("Camera access requires HTTPS or localhost.");
+    else {
+      refresh();
+      media.addEventListener?.("devicechange", refresh);
+      navigator.permissions
+        ?.query({ name: "camera" as PermissionName })
+        .then((permission) => {
+          if (id !== request.current) return;
+          if (permission.state === "granted") start();
+          if (permission.state === "denied")
+            notify(
+              "Camera access is blocked. Allow it in browser settings or choose a photo.",
+            );
+        })
+        .catch(() => {});
+    }
     return () => {
+      request.current++;
+      media?.removeEventListener?.("devicechange", refresh);
       stream.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
   useEffect(() => {
-    if (!shot || live) return;
+    if (!shot || live || connecting) return;
     const draw = (c: HTMLCanvasElement, image: HTMLCanvasElement) => {
       c.width = image.width;
       c.height = image.height;
@@ -150,7 +194,7 @@ export function Capture({
     };
     draw(original.current!, shot.image);
     draw(preview.current!, correct(shot, 540));
-  }, [shot, live]);
+  }, [shot, live, connecting]);
   function change(p: Partial<Shot>) {
     set(shots.map((s, i) => (i === index ? { ...s, ...p } : s)));
   }
@@ -165,30 +209,57 @@ export function Capture({
       B("");
     }
   }
-  function start() {
+  function start(camera = "") {
+    stop();
+    const id = request.current;
     E("");
     if (!navigator.mediaDevices?.getUserMedia) {
       E("Camera requires HTTPS or localhost. You can upload photos here.");
       return;
     }
+    pending(true);
     navigator.mediaDevices
       .getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 2400 } },
+        video: {
+          ...(camera
+            ? { deviceId: { exact: camera } }
+            : { facingMode: { ideal: "environment" } }),
+          width: { ideal: 2400 },
+        },
       })
       .then(async (s) => {
-        if (!video.current || stream.current) {
+        if (id !== request.current || !video.current || stream.current) {
           s.getTracks().forEach((t) => t.stop());
           return;
         }
         stream.current = s;
+        const track = s.getVideoTracks()[0];
+        select(track.getSettings().deviceId || "");
+        refresh();
+        track.onended = () => {
+          if (id === request.current) {
+            stop();
+            notify("Camera disconnected. Reconnect it or choose a photo.");
+          }
+        };
         video.current.srcObject = s;
-        L(true);
         await video.current.play();
+        if (id === request.current) {
+          pending(false);
+          L(true);
+        }
       })
-      .catch(() => {
+      .catch((e) => {
+        if (id !== request.current) return;
         stop();
-        E("Camera unavailable. Check permissions or upload photos.");
+        notify(
+          e.name === "NotFoundError"
+            ? "No camera found. Connect a camera or choose a photo."
+            : e.name === "NotAllowedError"
+              ? "Camera access is blocked. Allow it in browser settings or choose a photo."
+              : "Camera unavailable. Check other camera apps or choose a photo.",
+        );
       });
   }
   function take(img: ImageBitmap | HTMLVideoElement) {
@@ -262,8 +333,12 @@ export function Capture({
       }}
     >
       <fieldset disabled={!!busy}>
-        <div className="capRow">
-          <h2>Scan pages</h2>
+        <div className="capRow capTitle">
+          <h2>
+            <ScanLine />
+            Scan pages
+          </h2>
+          <span>{shots.length} / 12 photos</span>
           <button
             style={{ marginLeft: "auto" }}
             aria-label="Close scanner"
@@ -272,70 +347,124 @@ export function Capture({
             <X />
           </button>
         </div>
-        <div className="capRow">
-          <button
-            className="primary"
-            onClick={() =>
-              live
-                ? run("Capturing…", async () => add([take(video.current!)]))
-                : start()
-            }
-            disabled={shots.length >= 12}
-          >
-            <Camera />
-            {live ? "Capture" : "Start camera"}
-          </button>
-          {live ? (
-            <button onClick={stop}>Stop camera</button>
-          ) : (
-            <button onClick={() => input.current?.click()}>
-              <ImagePlus />
-              Upload photos
+        <div
+          className="scanSources"
+          data-review={!!shot && !live && !connecting}
+        >
+          <div className="viewfinder" hidden={!!shot && !live && !connecting}>
+            <video hidden={!live} ref={video} muted playsInline />
+            {!live && (
+              <div className="cameraHint" role="status">
+                <Camera />
+                <b>{connecting ? "Connecting…" : "Camera preview"}</b>
+                <span>
+                  {connecting ? "Allow camera access if prompted." : hint}
+                </span>
+              </div>
+            )}
+            {live && <span className="liveBadge">Live</span>}
+          </div>
+          <div className="sourceControls">
+            {live && devices.length > 1 && (
+              <select
+                aria-label="Camera device"
+                value={device}
+                onChange={(e) => start(e.target.value)}
+              >
+                {devices.map((d, i) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label || "Camera " + (i + 1)}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              className="primary"
+              onClick={() =>
+                live
+                  ? run("Capturing…", async () => add([take(video.current!)]))
+                  : start()
+              }
+              disabled={shots.length >= 12 || connecting}
+            >
+              <Camera />
+              {live ? "Capture" : "Start camera"}
             </button>
-          )}
-          <input
-            type="file"
-            hidden
-            multiple
-            accept="image/png,image/jpeg,image/webp"
-            ref={input}
-            onChange={(e) => {
-              const files = Array.from(e.target.files || []);
-              e.target.value = "";
-              if (files.length)
-                run("Reading photos…", async () => {
-                  if (files.length + shots.length > 12)
-                    throw Error("Import up to 12 photos per batch.");
-                  const batch: Shot[] = [];
-                  for (const f of files) {
-                    if (f.size > 30000000)
-                      throw Error("Choose images under 30 MB.");
-                    const img = await createImageBitmap(f);
-                    try {
-                      batch.push(take(img));
-                    } finally {
-                      img.close();
+            {(live || connecting) && (
+              <button
+                onClick={() => {
+                  stop();
+                  notify("Start your camera to resume the preview.");
+                }}
+              >
+                <CameraOff />
+                Stop camera
+              </button>
+            )}
+            <button
+              className="gallery"
+              disabled={shots.length >= 12}
+              onClick={() => {
+                stop();
+                notify("Start your camera to resume the preview.");
+                input.current?.click();
+              }}
+            >
+              <ImagePlus />
+              Choose from gallery
+            </button>
+            <input
+              type="file"
+              hidden
+              multiple
+              accept="image/png,image/jpeg,image/webp"
+              ref={input}
+              onChange={(e) => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = "";
+                if (files.length)
+                  run("Reading photos…", async () => {
+                    if (files.length + shots.length > 12)
+                      throw Error("Import up to 12 photos per batch.");
+                    const batch: Shot[] = [];
+                    for (const f of files) {
+                      if (f.size > 30000000)
+                        throw Error("Choose images under 30 MB.");
+                      const img = await createImageBitmap(f);
+                      try {
+                        batch.push(take(img));
+                      } finally {
+                        img.close();
+                      }
                     }
-                  }
-                  add(batch);
-                });
-            }}
-          />
-          <select
-            aria-label="Scan mode"
-            value={live ? mode : shot?.mode || mode}
-            onChange={(e) => {
-              choose(e.target.value);
-              if (shot && !live) change({ mode: e.target.value });
-            }}
-          >
-            {["Document", "ID card", "Receipt", "Book spread"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
+                    add(batch);
+                  });
+              }}
+            />
+            <label>
+              Scan mode
+              <select
+                aria-label="Scan mode"
+                value={live ? mode : shot?.mode || mode}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  if (shot && !live) change({ mode: e.target.value });
+                }}
+              >
+                {["Document", "ID card", "Receipt", "Book spread"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            {!shot && (
+              <p>
+                Choose up to 12 JPG, PNG or WebP photos. Review the crop before
+                adding pages.
+              </p>
+            )}
+          </div>
         </div>
-        <video hidden={!live} ref={video} muted playsInline />
-        {!live && shot ? (
+        {!live && !connecting && shot ? (
           <>
             <div className="capRow">
               {shots.map((_, i) => (
@@ -461,14 +590,7 @@ export function Capture({
               </button>
             </div>
           </>
-        ) : (
-          !live && (
-            <p>
-              Capture or upload up to 12 photos. Review each crop before adding
-              pages.
-            </p>
-          )
-        )}
+        ) : null}
         {(busy || error) && <p role="status">{busy || error}</p>}
       </fieldset>
     </dialog>
