@@ -4,9 +4,34 @@
 
 Folio is a PDF editor and document scanner built with Next.js, TypeScript and Python. Open a PDF, scan paper pages, or start with a blank document. Edit text overlays, place signatures, organize pages and export a finished copy from the same workspace.
 
-![Folio desktop editor with page thumbnails, document canvas and properties panel](design/editor-desktop.png)
+[Screenshots](#screenshots) · [Quick start](#quick-start-on-windows) · [Design and test report](design/README.md) · [PNG logo](public/folio-512.png)
 
-[Mobile preview](design/editor-mobile.png) · [Dark mode](design/dark-desktop.png) · [Design and test report](design/README.md) · [PNG logo](public/folio-512.png)
+## Screenshots
+
+Select any screenshot to open it at full size.
+
+| Desktop editor | Dark mode |
+| :---: | :---: |
+| [![Annual report open in Folio with page thumbnails and editing tools](design/editor-desktop.png)](design/editor-desktop.png) | [![The same report surrounded by dark toolbars and side panels](design/dark-desktop.png)](design/dark-desktop.png) |
+
+### Scan a document on your phone
+
+| 1. Capture | 2. Adjust the crop | 3. Review and add |
+| :---: | :---: | :---: |
+| [![Camera preview with the detected page outlined in green](design/scan-mobile.png)](design/scan-mobile.png) | [![Four draggable crop handles around the photographed page](design/crop-mobile.png)](design/crop-mobile.png) | [![Straightened page with filter previews and the Add scans button](design/review-mobile.png)](design/review-mobile.png) |
+
+<details>
+<summary>More screenshots of the mobile editor, filters and export options</summary>
+
+| Phone editor | Tablet editor |
+| :---: | :---: |
+| [![Report with the phone editor's bottom toolbar](design/editor-mobile.png)](design/editor-mobile.png) | [![Report in the tablet workspace](design/editor-tablet.png)](design/editor-tablet.png) |
+
+| Compare filters | Export a document |
+| :---: | :---: |
+| [![Before and after views separated by a draggable divider](design/filter-preview.png)](design/filter-preview.png) | [![Export dialog with format choices and an output preview](design/export.png)](design/export.png) |
+
+</details>
 
 ## Quick start on Windows
 
