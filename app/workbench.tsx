@@ -1029,6 +1029,7 @@ export function Workbench({
               {filter &&
                 choices([
                   "Auto",
+                  "Clear text",
                   "Enhanced",
                   "Denoise",
                   "Whiten",
@@ -1083,6 +1084,12 @@ export function Workbench({
             )}
             {filter && (
               <div className="row filterSliders">
+                {mode === "Clear text" && (
+                  <span className="autoHint">
+                    Darkens faint print and sharpens letter edges. Check small
+                    characters against the original before applying.
+                  </span>
+                )}
                 {mode === "Auto" && (
                   <span className="autoHint">
                     Auto adjusts lighting and contrast for each page. Use the

@@ -19,6 +19,9 @@ def render(mode, **opts):
 
 
 base = render("Color")
+clear = render("Clear text")
+assert np.array_equal(clear[25:40,25:40], base[25:40,25:40])
+assert clear[105:125,20:90].std() > base[105:125,20:90].std()
 auto = render("Auto")
 assert auto.mean() > base.mean()
 assert auto.min() < 40

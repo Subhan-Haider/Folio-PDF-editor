@@ -2,6 +2,7 @@ export const looks = [
   "Original",
   "Auto",
   "Enhance",
+  "Clear text",
   "No shadow",
   "Natural",
   "Sharpen",
@@ -157,7 +158,9 @@ export function scanFilter(image: HTMLCanvasElement, mode: string) {
           Math.max(0, Math.min(55, 249 - paper(x, y))) * Math.min(1, v / 160);
         let light = v + sharpen,
           saturation = 1;
-        if (look === "Natural") {
+        if (look === "Clear text") {
+          light = v + sharpen * 1.35 - Math.min(32, ink * 0.55);
+        } else if (look === "Natural") {
           // Lift midtones gently without changing hue or clipping highlights.
           light = v + 0.25 * sharpen + 14 * Math.sin((Math.PI * v) / 255);
         } else if (look === "Sharpen") {

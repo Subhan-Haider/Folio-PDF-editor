@@ -463,6 +463,19 @@ def raster(doc):
                 )
         elif op == "filters":
             mode = o["mode"]
+            if mode == "Clear text":
+                # Work on luminance and keep the original color differences.
+                # Limit the gain near high-contrast strokes and flat paper.
+                sigma = max(0.75, min(2.4, dpi / 125))
+                base = cv.GaussianBlur(gray, (0, 0), sigma)
+                neighborhood = cv.GaussianBlur(gray, (0, 0), sigma * 4)
+                detail = cv.subtract(gray, base, dtype=cv.CV_16S)
+                ink = cv.subtract(neighborhood, gray)
+                detail[np.abs(detail) < 3] = 0
+                delta = np.clip(detail, -26, 10) - np.minimum(ink // 2, 32)
+                img = img.copy()
+                for channel in range(3):
+                    img[:, :, channel] = cv.add(img[:, :, channel], delta, dtype=cv.CV_8U)
             if mode == "Auto":
                 img = auto_filter(img, gray)
             if mode == "Enhanced":

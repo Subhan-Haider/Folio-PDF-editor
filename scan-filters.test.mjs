@@ -56,6 +56,7 @@ try {
     "Vivid",
     "Natural",
     "Sharpen",
+    "Clear text",
     "No shadow",
     "Enhance",
   ]) {
@@ -111,13 +112,11 @@ try {
       document.querySelector('[aria-label="Corrected preview"]').width === 800,
   );
   assert.equal(await preview.evaluate((c) => c.toDataURL()), zero);
-  await dialog
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "second.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(data, "base64"),
-    });
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "second.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(data, "base64"),
+  });
   await dialog.getByText("Photo 2").waitFor();
   await click("Full image");
   await click("Enhance");
@@ -156,7 +155,13 @@ try {
     assert.ok(pixels[bar + 5] - pixels[bar + 1] > 80);
   }
   assert.ok(pixels[280 * 800 + 100] - pixels[301 * 800 + 100] > 50);
-  for (const look of ["Auto", "Whiten", "Black & white", "Enhance"]) {
+  for (const look of [
+    "Auto",
+    "Whiten",
+    "Black & white",
+    "Enhance",
+    "Clear text",
+  ]) {
     for (const i of [0, 1])
       assert.ok(scores[look][i] > scores.Original[i], look);
     assert.ok(scores[look][2] > 90, look);

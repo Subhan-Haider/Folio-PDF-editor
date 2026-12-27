@@ -79,13 +79,15 @@ Designed for local use. A remote deployment sends processed pages and supplied p
 
 ## Camera, recognition and navigation
 
+For soft print, try **Clear text** during scan review or in **Filters** for existing PDF pages. Enter the page number to target one page. If letters still blend together, retake the photo with the page filling the frame and the camera focused on the text.
+
 On phones, tap **Capture** in the bottom bar. Keep all four corners visible and move close enough to fill the frame. The scanner tries a higher-resolution [still exposure](https://developer.mozilla.org/en-US/docs/Web/API/ImageCapture/takePhoto) on supported cameras and falls back to the video frame when the crop cannot be matched. Auto capture is optional.
 
 In **Review scans**, choose **Enhance** for fine print on colored documents or **No shadow** for uneven lighting. Swipe the filter strip on phones. Adjust **Strength** and tap **Compare** to see the same crop without the effect. Comparison only changes the preview. **Original** preserves the corrected crop without further color processing or JPEG compression. **Add scans** uses the selected filter on each page.
 
 Camera filters run in the browser. The implementation estimates local paper brightness from light pixels and limits correction on saturated graphics. This follows the local background estimation approach discussed in [Removing Shadows from Images of Documents](https://web.ece.ucsb.edu/~psen/Papers/ACCV16_RemovingShadows.pdf). Sharpening cannot restore missing detail from a small or out-of-focus capture.
 
-Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and scales the longest side to at most 2400 pixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
+Choose **Camera** from the header before opening a document or while editing. Grant camera permission on localhost or HTTPS, or import photos. Check the four corners and adjust them before insertion. Camera captures start a new PDF or append as a batch. Undo removes an appended batch. The scanner accepts up to 12 images of up to 30 MB each and limits each image to 3200 pixels on the longest side and 8 megapixels. Detection checks for four connected edges on light or dark backgrounds. Leave a visible border around the sheet. If no reliable outline is found, the scanner keeps the current crop and offers manual adjustment. ID uses a card ratio, receipt increases contrast, and book splits down the middle. These modes do not dewarp curved paper.
 
 Use **Scan** for server-side correction of an existing PDF page. Perform perspective changes before OCR. Re-run recognition after Scan. Filters include background whitening, shadow reduction, denoising, enhancement, saturation and sharpness. Choose Preview changes to compare the processed pages before applying.
 

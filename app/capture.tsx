@@ -69,8 +69,8 @@ function edges(c: HTMLCanvasElement) {
   const points = detect(c);
   return points && valid(points) ? points : undefined;
 }
-// Inverse projective map from output unit square to the four source corners.
-function correct({ image, points, mode }: Shot, limit: number) {
+const maxSide = 3200;
+function cropGeometry({ image, points, mode }: Shot, limit: number) {
   const { width: w, height: h } = image;
   const [a, b, c, d] = points.map(({ x, y }) => ({
     x: x * (w - 1),
@@ -84,8 +84,26 @@ function correct({ image, points, mode }: Shot, limit: number) {
     if (width >= height) height = width / 1.586;
     else width = height / 1.586;
   }
-  const scale = Math.min(1, limit / Math.max(width, height));
-  const out = canvas(Math.round(width * scale), Math.round(height * scale)),
+  const scale = Math.min(
+    1,
+    limit / Math.max(width, height),
+    Math.sqrt(8000000 / (width * height)),
+  );
+  return {
+    a,
+    b,
+    c,
+    d,
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  };
+}
+// Inverse projective map from output unit square to the four source corners.
+function correct(shot: Shot, limit: number) {
+  const { image } = shot,
+    { width: w, height: h } = image;
+  const { a, b, c, d, width, height } = cropGeometry(shot, limit);
+  const out = canvas(width, height),
     ctx = out.getContext("2d")!,
     pixels = ctx.createImageData(out.width, out.height);
   const data = image.getContext("2d")!.getImageData(0, 0, w, h).data;
@@ -156,6 +174,7 @@ export function Capture({
     [error, E] = useState(""),
     [live, L] = useState(false);
   const shot = shots[index];
+  const geometry = shot && cropGeometry(shot, maxSide);
   const [compareOriginal, compare] = useState(false);
   useEffect(() => compare(false), [index, shot, live]);
   const [corner, focusCorner] = useState<number | null>(null);
@@ -220,12 +239,28 @@ export function Capture({
       if (
         typeof ImageCapture !== "undefined" &&
         track.getSettings().deviceId &&
-        Math.max(feed.videoWidth, feed.videoHeight) < 2400
+        Math.max(feed.videoWidth, feed.videoHeight) < maxSide
       ) {
         let timer: number | undefined;
         try {
           const photo = await Promise.race([
-            new ImageCapture(track).takePhoto(),
+            (async () => {
+              const camera = new ImageCapture(track);
+              const caps = await camera
+                .getPhotoCapabilities?.()
+                .catch(() => undefined);
+              const width = caps?.imageWidth?.max;
+              if (width) {
+                try {
+                  return await camera.takePhoto({
+                    imageWidth: Math.min(width, 4096),
+                  });
+                } catch {
+                  if (id !== request.current) return null;
+                }
+              }
+              return camera.takePhoto();
+            })(),
             new Promise<null>((resolve) => {
               timer = window.setTimeout(() => resolve(null), 2400);
             }),
@@ -412,7 +447,7 @@ export function Capture({
     ) {
       const timer = setTimeout(
         () =>
-          scanFilter(correct(shot, 2400), shot.mode)(
+          scanFilter(correct(shot, maxSide), shot.mode)(
             preview.current!,
             look,
             shot.strength,
@@ -452,8 +487,8 @@ export function Capture({
           ...(camera
             ? { deviceId: { exact: camera } }
             : { facingMode: { ideal: "environment" } }),
-          width: { ideal: 2400 },
-          height: { ideal: 1800 },
+          width: { ideal: 3200 },
+          height: { ideal: 2400 },
         },
       })
       .then(async (s) => {
@@ -463,6 +498,17 @@ export function Capture({
         }
         stream.current = s;
         const track = s.getVideoTracks()[0];
+        const caps = track.getCapabilities?.() as
+          (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+        if (caps?.focusMode?.includes("continuous")) {
+          void track
+            .applyConstraints({
+              advanced: [
+                { focusMode: "continuous" } as MediaTrackConstraintSet,
+              ],
+            })
+            .catch(() => {});
+        }
         select(track.getSettings().deviceId || "");
         refresh();
         track.onended = () => {
@@ -497,7 +543,11 @@ export function Capture({
     const w = img instanceof HTMLVideoElement ? img.videoWidth : img.width,
       h = img instanceof HTMLVideoElement ? img.videoHeight : img.height;
     if (!w || !h) throw Error("Wait for the live image before capturing.");
-    const scale = Math.min(1, 2400 / Math.max(w, h)),
+    const scale = Math.min(
+        1,
+        maxSide / Math.max(w, h),
+        Math.sqrt(8000000 / (w * h)),
+      ),
       c = canvas(w * scale, h * scale),
       ctx = c.getContext("2d")!;
     ctx.fillStyle = "white";
@@ -540,7 +590,7 @@ export function Capture({
     for (const [i, s] of shots.entries()) {
       B("Correcting photo " + (i + 1) + " of " + shots.length);
       const out = canvas(1, 1);
-      scanFilter(correct(s, 2400), s.mode)(out, s.filter, s.strength);
+      scanFilter(correct(s, maxSide), s.mode)(out, s.filter, s.strength);
       const lossless =
         s.filter === "Original" ||
         s.strength === 0 ||
@@ -804,6 +854,21 @@ export function Capture({
                 <Trash2 />
               </button>
             </div>
+            {geometry &&
+              Math.min(geometry.width, geometry.height) <
+                (shot.mode === "ID card"
+                  ? 450
+                  : shot.mode === "Receipt"
+                    ? 550
+                    : 1000) && (
+                <div className="scanResolution">
+                  <span>
+                    {geometry.width} × {geometry.height} px
+                  </span>
+                  Small text may blur. Move closer and keep all four corners in
+                  view, or choose a higher-resolution photo.
+                </div>
+              )}
             {shot.missed && (
               <p role="status">
                 No clear paper outline found. Drag the four corners to adjust
