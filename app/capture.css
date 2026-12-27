@@ -34,16 +34,6 @@
   max-height: 60dvh;
   margin: auto;
 }
-.capViews {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 28px;
-  align-items: center;
-  justify-items: center;
-  gap: 36px;
-  background: var(--desk);
-  border-radius: 12px;
-}
 .capPhoto {
   position: relative;
   max-width: 100%;
@@ -64,7 +54,7 @@
   position: absolute;
   transform: translate(-50%, -50%);
   background: white;
-  border: 3px solid #2463eb;
+  border: 3px solid #7254ed;
   border-radius: 50%;
   touch-action: none;
   cursor: move;
@@ -351,37 +341,162 @@ main dialog.capture {
     white-space: nowrap;
   }
 }
-.reviewLabels {
+.capture[data-review="true"] fieldset {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  margin: 10px 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-bottom: 0;
 }
-.capture .capPhoto canvas {
-  max-height: 35dvh;
+.capture[data-review="true"] fieldset > * {
+  grid-column: 1/-1;
+}
+.capture[data-review="true"] .capTitle {
+  margin-bottom: 12px;
+}
+.capture[data-review="true"] .capTitle span {
+  background: var(--desk);
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.capture[data-review="true"] .scanSources {
+  grid-column: 2;
+  grid-row: 2;
+}
+.capture[data-review="true"] .sourceControls button {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.capture[data-review="true"] .sourceControls label {
+  order: -1;
+  margin-right: 6px;
+}
+.capture[data-review="true"] .photoRail {
+  display: flex;
+  grid-column: 1;
+  grid-row: 2;
+  align-items: center;
+  gap: 6px;
+  margin-right: 14px;
+  min-width: 0;
+}
+.photoRail > button {
+  color: var(--muted);
+}
+.photoRail > button:hover {
+  color: #ec4355;
+}
+.photoStrip {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 6px;
+}
+.capture .photoStrip button {
+  flex: none;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 10px 4px 4px;
+}
+.photoStrip img {
+  width: 42px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.capture .photoStrip button.active {
+  border-color: var(--blue);
+  background: var(--active);
+}
+.capViews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+.scanPanel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.panelHeading,
+.filterHeading {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+  height: 42px;
+}
+.panelHeading {
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.panelHeading svg,
+.filterHeading svg {
+  color: var(--blue);
+}
+.panelHeading span {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.scanPanel:last-child .panelHeading span {
+  color: var(--blue);
+  background: var(--active);
+  padding: 4px 9px;
+  border-radius: 7px;
+}
+.scanSurface {
+  height: clamp(210px, 35dvh, 355px);
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(var(--dots) 0.9px, transparent 1px) center/13px
+    13px var(--desk);
+}
+.scanSurface .capPhoto canvas {
+  max-height: calc(clamp(210px, 35dvh, 355px) - 40px);
+  box-shadow: 0 3px 14px #0c123524;
+}
+.capPhoto .corner {
+  box-shadow: 0 1px 4px #15153844;
+  padding: 7px;
+}
+.filterHeading {
+  margin-top: 6px;
+}
+.filterHeading button {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--blue);
 }
 .scanLooks {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
-  margin: 14px 0;
+  margin-bottom: 16px;
 }
 .capture .scanLooks button {
-  display: flex;
+  position: relative;
   flex-direction: column;
-  padding: 5px 5px 8px;
+  padding: 4px 4px 7px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  gap: 6px;
+  gap: 7px;
   font-size: 12px;
 }
 .scanLooks img {
   width: 100%;
-  height: 54px;
+  height: clamp(38px, 6dvh, 60px);
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .capture .scanLooks button[aria-pressed="true"] {
   background: var(--active);
@@ -389,39 +504,90 @@ main dialog.capture {
   color: var(--blue);
   font-weight: 600;
 }
-.reviewActions {
-  padding-top: 12px;
+.capture .scanLooks svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  background: #6243dc;
+  color: white;
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.capture .reviewActions {
+  position: sticky;
+  bottom: 0;
   border-top: 1px solid var(--line);
-  margin-bottom: 0;
+  background: var(--bg);
+  padding: 13px 0;
+  margin: 0;
+  z-index: 2;
+}
+.reviewActions button:not(.primary) {
+  font-size: 13px;
 }
 .reviewActions .primary {
   margin-left: auto;
+  min-width: 145px;
+  justify-content: center;
 }
-@media (max-width: 620px) {
+@media (max-width: 850px) {
+  .capture[data-review="true"] fieldset {
+    display: block;
+  }
+  .capture[data-review="true"] .photoRail {
+    margin: 10px 0 0;
+  }
+  .capture[data-review="true"] .sourceControls {
+    gap: 6px;
+  }
+}
+@media (max-width: 660px) {
+  .capture[data-review="true"] .sourceControls label {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .capture[data-review="true"] .sourceControls button {
+    flex: auto;
+    justify-content: center;
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .capViews {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .scanSurface {
+    height: 26dvh;
+  }
+  .scanSurface .capPhoto canvas {
+    max-height: calc(26dvh - 40px);
+  }
+  .panelHeading {
+    height: 34px;
+    font-size: 13px;
+  }
   .scanLooks {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
   }
-  .scanLooks img {
-    height: 36px;
-  }
   .capture .scanLooks button {
     font-size: 11px;
   }
-  .reviewLabels {
-    display: none;
-  }
-  .capture .capViews {
-    padding: 20px;
-    gap: 26px;
-  }
-  .capture .capPhoto canvas {
-    max-height: 24dvh;
-  }
   .capture .reviewActions {
-    position: sticky;
-    bottom: 0;
-    background: var(--bg);
-    padding: 6px 0;
+    gap: 3px;
+    padding: 8px 0;
+  }
+  .reviewActions button:not(.primary) {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    justify-content: center;
+  }
+  .reviewActions .primary {
+    min-width: 115px;
   }
 }
