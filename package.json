@@ -38,7 +38,7 @@
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.2.108",
     "playwright": "^1.66.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
